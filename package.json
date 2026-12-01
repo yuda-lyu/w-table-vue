@@ -1,11 +1,11 @@
 {
   "name": "w-table-vue",
-  "version": "1.0.77",
+  "version": "1.0.78",
   "main": "dist/w-table-vue.umd.js",
   "dependencies": {
-    "w-aggrid-vue": "^2.1.66",
-    "w-component-vue": "^2.5.84",
-    "wsemi": "^1.9.92"
+    "w-aggrid-vue": "^2.1.67",
+    "w-component-vue": "^2.5.85",
+    "wsemi": "^1.9.93"
   },
   "devDependencies": {
     "@vue/cli-plugin-babel": "^5.0.8",
