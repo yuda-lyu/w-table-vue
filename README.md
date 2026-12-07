@@ -9,8 +9,26 @@ A table component for vue(vue2).
 [![npm download](https://img.shields.io/npm/dm/w-table-vue.svg)](https://npmjs.org/package/w-table-vue) 
 [![jsdelivr download](https://img.shields.io/jsdelivr/npm/hm/w-table-vue.svg)](https://www.jsdelivr.com/package/npm/w-table-vue)
 
-## Documentation
-To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-table-vue/global.html).
+## 定位
+
+可增刪列、編輯與Excel上傳下載之Vue2表格元件
+
+## 何時用 / 不適用
+
+- 適用:要現成的資料編輯畫面(`WTableEdit`):資料名稱與說明欄、表格、新增列、刪除勾選列(核選欄以 `checkId` 指定)、Excel 下載與上傳按鈕
+- 適用:`editable` 切換唯讀與編輯,`opt` 沿用 w-aggrid-vue 的設定;`language`(en、zh-tw、zh-cn)作用於表格內建文字,本元件之欄位標籤與按鈕提示另以文字 prop 指定(預設英文)
+- 不適用:只要表格本體、按鈕與版面自己做者,請用 w-aggrid-vue
+- 不適用:只要把 JSON 以巢狀表格展示者,請用 w-jsonview-table
+
+## API 一覽
+
+<!-- wpt:api:start files=components/WTableVue.vue -->
+
+| 名稱 | 參數 | 說明 |
+| --- | --- | --- |
+| WTableEdit | [language], [enableInfor], [name], [description], [inforPaddingStyle], [enableMenu], [menuPaddingStyle], [menuBackgroundColor], [sortColIds], [hideIds], [fixIds], [checkId], [removeIdsWhenDownload], [funGetLtdtHookWhenDownload], [funGetMatHookWhenDownload], [useHeadWhenDownload], [useCellFormatWhenDownload], [fileNameWhenDownload], [sheetNameWhenDownload], [editable], [textLabelDataName], [textPlaceholderDataName], [textLabelDataDescription], [textPlaceholderDataDescription], [tooltipAddRow], [tooltipDeleteSelectedRows], [tooltipDownloadExcelFile], [tooltipDownloadExcelFileForDisplay], [tooltipDownloadExcelFileForHead], [tooltipUploadExcelFile], [successMsgFromAddRow], [errorMsgFromAddRow], [errorMsgFromRemoveRow], [successMsgFromUploadData], [errorMsgFromUploadData], [errorMsgFromUploadEmptyData], [successMsgFromDownloadData], [errorMsgFromDownloadData], [errorMsgFromNoName], [errorMsgFromNoData], [uploadModeTitle], [uploadModeTextForReplace], [uploadModeTextForAppend], [labelContentForUpload], [opt], opt.keys, opt.rows, [opt.kpHead], [opt.defHeadAlignH], [opt.kpHeadAlignH], [opt.defHeadSort], [opt.kpHeadSort], [opt.defHeadSortMethod], [opt.kpHeadSortMethod], [opt.kpHeadFixLeft], [opt.defHeadFilter], [opt.kpHeadFilter], [opt.defHeadFilterType], [opt.kpHeadFilterType], [opt.defHeadDrag], [opt.kpHeadDrag], [opt.kpHeadCheckBox], [opt.kpHeadFocusHighlight], [opt.kpHeadHide], [opt.kpRowStyle], [opt.kpRowDrag], [opt.genRowsPinnTop], [opt.genRowsPinnBottom], [opt.kpColStyle], [opt.kpColSpan], [opt.defHeadMinWidth], [opt.defHeadMaxWidth], [opt.kpHeadWidth], [opt.defCellAlignH], [opt.kpCellAlignH], [opt.defCellEditable], [opt.kpCellEditable], [opt.kpCellFormat], [opt.kpConvertKeysWhenUploadData], [opt.rowsChange], [opt.rowClick], [opt.rowDbClick], [opt.rowChange], [opt.rowChecked], [opt.rowMouseEnter], [opt.rowMouseLeave], [opt.cellClick], [opt.cellDbClick], [opt.cellChange], [opt.cellMouseEnter], [opt.cellMouseLeave], [opt.filterChange], [opt.autoFitColumn], [opt.language], [opt.beforeAddRow], [opt.optForUploadData], [opt.modifyDataWhenSave], [opt.checkNoDataWhenSave], [cmpZIndex] | 事件:save、success、error |
+
+<!-- wpt:api:end -->
 
 ## Example
 To view some examples for more understanding, visit examples:
@@ -109,3 +127,47 @@ new Vue({
     }
 })
 ```
+
+## 用法
+
+以 `Vue.use` 註冊後,用 `w-table-edit` 顯示可編輯表格(取自本 README〈In a browser〉之範例,改為匯入寫法):
+
+```vue
+<template>
+    <w-table-edit
+        style="width:600px; height:400px;"
+        :name="name"
+        :description="description"
+        :opt="opt"
+        :editable="true"
+    ></w-table-edit>
+</template>
+
+<script>
+import Vue from 'vue'
+import WTableVue from 'w-table-vue'
+
+Vue.use(WTableVue)
+
+export default {
+    data: function() {
+        return {
+            name: 'Car Price',
+            description: 'The relationship between different car types and prices',
+            opt: {
+                keys: ['make', 'model', 'price'],
+                kpHeadFilterType: { make: 'text', model: 'text', price: 'num' },
+                rows: [
+                    { make: 'Toyota', model: 'Celica', price: 35000 },
+                    { make: 'Ford', model: 'Mondeo', price: 32000 },
+                    { make: 'Porsche', model: 'Boxter', price: 72000 },
+                ],
+            },
+        }
+    },
+}
+</script>
+```
+
+## Documentation
+To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-table-vue/global.html).
