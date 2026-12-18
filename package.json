@@ -1,11 +1,11 @@
 {
   "name": "w-table-vue",
-  "version": "1.0.98",
+  "version": "1.0.99",
   "description": "可增刪列、編輯與Excel上傳下載之Vue2表格元件",
   "main": "dist/w-table-vue.umd.js",
   "dependencies": {
-    "w-aggrid-vue": "^2.1.89",
-    "w-component-vue": "^2.5.110",
+    "w-aggrid-vue": "^2.1.90",
+    "w-component-vue": "^2.5.111",
     "wsemi": "^1.9.117"
   },
   "devDependencies": {
