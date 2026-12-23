@@ -8,7 +8,7 @@
 
 - **dist 內嵌上游**：`WTableEdit.vue` 以原始碼 `import WAggridVue from 'w-aggrid-vue/src/components/WAggridVue.vue'`，`toolg/gDistRollupComps.mjs` 之 `external` 只有 `vue`，故 **dist 內嵌 w-aggrid-vue**。上游修正發布後，本套件須升 `w-aggrid-vue` 相依並重建 `dist`、發版，使用端才取得修正。
 - **層層轉發之中間層**：`WTableEdit` 之包裝、轉發（例：`cell-render`、`cell-tooltip`、`head-render`、`head-tooltip` 之 slot 轉發須加 `v-if` 守衛，否則呼叫端未給 slot 時儲存格與表頭被渲染成空白，`WTableEdit.vue:234` 註解）、錯誤分流屬本套件之責任。
-- **測試現況（2026-11-22 驗）**：`test/` 只有占位之 `all.test.mjs`，舊 `test-action/*.action.json` 抽查為空陣列、無人消費（且 `test-action/` 在 `.gitignore`）。上游 w-aggrid-vue 自 2.1.6（2026-10-07）有自己之 e2e（`test/e2e-*.test.mjs`：下載、上傳、過濾、生命週期、範例頁等），上游行為可參考其 e2e 與 JSDoc；但 WTableEdit 之包裝、轉發、錯誤分流不在其涵蓋內，**整合行為仍須自跑探針**，不要以「w-aggrid-vue 無 e2e」為前提。
+- **測試現況（2026-11-22 驗）**：`test/` 只有占位之 `all.test.mjs`（舊 `test-action/` 與範例之 `actions` 已於 2026-12-22 移除）。上游 w-aggrid-vue 自 2.1.6（2026-10-07）有自己之 e2e（`test/e2e-*.test.mjs`：下載、上傳、過濾、生命週期、範例頁等），上游行為可參考其 e2e 與 JSDoc；但 WTableEdit 之包裝、轉發、錯誤分流不在其涵蓋內，**整合行為仍須自跑探針**，不要以「w-aggrid-vue 無 e2e」為前提。
 
 ## 2. 實測探針之既定作法（2026-10-07 記載，2026-11-22 依現況修訂）
 

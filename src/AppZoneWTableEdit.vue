@@ -971,8 +971,6 @@ export default {
                     rows: [], //無數據列時下載數據按鈕仍會顯示, 可下載只有表頭之Excel檔案供填寫後上傳
                 },
             },
-            'actions': [
-            ],
         }
     },
     methods: {
