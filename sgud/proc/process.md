@@ -8,11 +8,13 @@
 
 - **dist 內嵌上游**：`WTableEdit.vue` 以原始碼 `import WAggridVue from 'w-aggrid-vue/src/components/WAggridVue.vue'`，`toolg/gDistRollupComps.mjs` 之 `external` 只有 `vue`，故 **dist 內嵌 w-aggrid-vue**。上游修正發布後，本套件須升 `w-aggrid-vue` 相依並重建 `dist`、發版，使用端才取得修正。
 - **層層轉發之中間層**：`WTableEdit` 之包裝、轉發（例：`cell-render`、`cell-tooltip`、`head-render`、`head-tooltip` 之 slot 轉發須加 `v-if` 守衛，否則呼叫端未給 slot 時儲存格與表頭被渲染成空白，`WTableEdit.vue:234` 註解）、錯誤分流屬本套件之責任。
-- **測試現況（2026-11-22 驗）**：`test/` 只有占位之 `all.test.mjs`（舊 `test-action/` 與範例之 `actions` 已於 2026-12-22 移除）。上游 w-aggrid-vue 自 2.1.6（2026-10-07）有自己之 e2e（`test/e2e-*.test.mjs`：下載、上傳、過濾、生命週期、範例頁等），上游行為可參考其 e2e 與 JSDoc；但 WTableEdit 之包裝、轉發、錯誤分流不在其涵蓋內，**整合行為仍須自跑探針**，不要以「w-aggrid-vue 無 e2e」為前提。
+- **測試現況（2026-12-27）**：`npm test` 跑 `test/unit-tableEdit.test.mjs`（node 直接載入 `src` 之 `WTableEdit.vue`，子元件為替身；變異檢查用此檔）與 `test/e2e-tableData.test.mjs`、`test/e2e-tableCallbackHeight.test.mjs`（各於 `before` 自 `src` 打包至 `test/_tmp/<案名>/`，不用 `dist`；每案新瀏覽器）。各檔涵蓋之項目見 `sgud/state/state.md`。**未涵蓋而仍須自跑探針者**：上傳與下載之實際內容、`cell-render` 等 slot 之轉發、樣式類 prop。上游 w-aggrid-vue 有自己之 e2e（下載、上傳、過濾、生命週期、範例頁等），但不涵蓋 WTableEdit 之包裝、轉發、錯誤分流。
+- **測試之共用工具**：`test/tools/e2e-setup.mjs`（開宿主頁、掛載、讀表頭與資料列、按鈕、編輯、過濾、量高度）、`test/tools/loadVue.mjs`（node 載入 `.vue`）、`test/tools/buildSrc.mjs`（打包；以 `--max-old-space-size=640` 之子行程執行，不限堆積者會逾 1 GB）、`test/pages/table.html`（宿主頁，用本機 `vue.js`）。
+- **驗證測試會紅**：以環境變數 `TEST_SRC_COMPONENTS` 指向另一份 `src/components`（改前版，或只改回一處之副本；須位於本套件資料夾內，含 `WTableEdit.vue` 與 `WTableVue.vue`），三個測試檔皆改測該份。
 
 ## 2. 實測探針之既定作法（2026-10-07 記載，2026-11-22 依現況修訂）
 
-三個套件層層轉發（w-component-vue → w-table-vue → w-aggrid-vue），上游每次發版都要重跑同一組實測；探針落 `./tmp/`（gitignored）並跨輪重用，不重寫。
+三個套件層層轉發（w-component-vue → w-table-vue → w-aggrid-vue），上游每次發版先跑 `npm test`，未涵蓋之項目（見 1〈測試現況〉）才寫探針；探針落 `./tmp/`（gitignored），匯入 `test/tools/e2e-setup.mjs` 之函數，不另寫開頁與讀表。會反覆用到者寫成測試。
 
 - **瀏覽器來源**：本套件不宣告 playwright 相依，依自有套件慣例經 `w-playwright` 取得（各套件 2026-11-13 起遷移，規則見 w-component-vue 規則帳本四）。原作法「自 w-aggrid-vue 之 `node_modules` 動態 import playwright、`channel: 'chrome'` 用系統 Chrome」已失效（該處已無 `playwright`）。
 - **in-DOM template 之 camelCase props**：瀏覽器把屬性名小寫化，`:formatWhenDownload` 綁不上；要傳 camelCase props 用 `v-bind="{ formatWhenDownload: false, ... }"` 物件語法。

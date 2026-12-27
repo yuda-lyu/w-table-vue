@@ -89,7 +89,7 @@
         <td>String</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入資料名稱字串，預設''</td>
+        <td>輸入資料名稱字串，name與description任一變更時，資訊區兩者皆重設為所給之值，未存之修改不保留，預設''</td>
     </tr><tr>
         <td><code>description</code></td>
         <td>String</td>
@@ -263,7 +263,7 @@
         <td>String</td>
         <td><code>'can not add row'</code></td>
         <td>No</td>
-        <td>輸入無法新增數據事件訊息字串，預設'can not add row'</td>
+        <td>輸入無法新增數據事件訊息字串，例如opt.beforeAddRow拋錯(原因記錄於console)，此時不變動表格數據，預設'can not add row'</td>
     </tr><tr>
         <td><code>errorMsgFromRemoveRow</code></td>
         <td>String</td>
@@ -346,8 +346,8 @@
         <td><code>opt.keys</code></td>
         <td>Array</td>
         <td>-</td>
-        <td><b>Yes</b></td>
-        <td>輸入資料各欄位keys</td>
+        <td>No</td>
+        <td>輸入資料各欄位keys，未給或為空陣列時取opt.rows全部列之欄位聯集(依首次出現之順序)</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
@@ -539,7 +539,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined</td>
+        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串(欄位id除外，為自動產生之識別碼)，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.kpConvertKeysWhenUploadData</code></td>
         <td>Object</td>
@@ -641,19 +641,19 @@
         <td>function</td>
         <td>-</td>
         <td>No</td>
-        <td>輸入編輯模式新增數據前之修改新列事件，輸入newRow，輸出newRow，預設為undefined</td>
+        <td>輸入編輯模式新增數據前之修改新列事件，輸入newRow，須同步回傳newRow(不支援Promise)且為有內容之物件，回傳不合約定(例如忘記回傳)時不插入新列並觸發error事件(固定文字'invalid opt.beforeAddRow: must return an object')，函數拋錯時不插入新列並觸發error事件(errorMsgFromAddRow，原因記錄於console)，預設為undefined，newRow之各欄為空字串而id為自動產生之識別碼</td>
     </tr><tr>
         <td><code>opt.optForUploadData</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據)，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
+        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
     </tr><tr>
         <td><code>opt.modifyDataWhenSave</code></td>
         <td>function</td>
         <td>-</td>
         <td>No</td>
-        <td>輸入當儲存時修改儲存數據事件，輸入rows，輸出rows，預設為undefined</td>
+        <td>輸入當儲存時修改儲存數據事件，輸入rows，須同步回傳rows陣列(不支援Promise)，回傳非陣列(例如忘記回傳)時save回傳{ err }且err為固定文字'invalid opt.modifyDataWhenSave: must return an array'，函數拋錯時save回傳{ err }且err為該錯誤，預設為undefined</td>
     </tr><tr>
         <td><code>opt.checkNoDataWhenSave</code></td>
         <td>Boolean</td>
@@ -687,8 +687,8 @@
     </thead>
     <tbody><tr>
         <td><code>save</code></td>
-        <td>Array</td>
-        <td>指調用組件的method，無輸入，會回傳當前的name、description、rows所構成的物件</td>
+        <td>Object</td>
+        <td>指調用組件的method，無輸入，會回傳當前的name、description、rows與修改前的nameTemp、descriptionTemp、rowsTemp所構成的物件，無法儲存時回傳{ err }</td>
     </tr><tr>
         <td><code>success</code></td>
         <td>String</td>
@@ -745,7 +745,7 @@
         <td>String</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入資料名稱字串，預設''</td>
+        <td>輸入資料名稱字串，name與description任一變更時，資訊區兩者皆重設為所給之值，未存之修改不保留，預設''</td>
     </tr><tr>
         <td><code>description</code></td>
         <td>String</td>
@@ -919,7 +919,7 @@
         <td>String</td>
         <td><code>'can not add row'</code></td>
         <td>No</td>
-        <td>輸入無法新增數據事件訊息字串，預設'can not add row'</td>
+        <td>輸入無法新增數據事件訊息字串，例如opt.beforeAddRow拋錯(原因記錄於console)，此時不變動表格數據，預設'can not add row'</td>
     </tr><tr>
         <td><code>errorMsgFromRemoveRow</code></td>
         <td>String</td>
@@ -1002,8 +1002,8 @@
         <td><code>opt.keys</code></td>
         <td>Array</td>
         <td>-</td>
-        <td><b>Yes</b></td>
-        <td>輸入資料各欄位keys</td>
+        <td>No</td>
+        <td>輸入資料各欄位keys，未給或為空陣列時取opt.rows全部列之欄位聯集(依首次出現之順序)</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
@@ -1195,7 +1195,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined</td>
+        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串(欄位id除外，為自動產生之識別碼)，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.kpConvertKeysWhenUploadData</code></td>
         <td>Object</td>
@@ -1297,19 +1297,19 @@
         <td>function</td>
         <td>-</td>
         <td>No</td>
-        <td>輸入編輯模式新增數據前之修改新列事件，輸入newRow，輸出newRow，預設為undefined</td>
+        <td>輸入編輯模式新增數據前之修改新列事件，輸入newRow，須同步回傳newRow(不支援Promise)且為有內容之物件，回傳不合約定(例如忘記回傳)時不插入新列並觸發error事件(固定文字'invalid opt.beforeAddRow: must return an object')，函數拋錯時不插入新列並觸發error事件(errorMsgFromAddRow，原因記錄於console)，預設為undefined，newRow之各欄為空字串而id為自動產生之識別碼</td>
     </tr><tr>
         <td><code>opt.optForUploadData</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據)，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
+        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
     </tr><tr>
         <td><code>opt.modifyDataWhenSave</code></td>
         <td>function</td>
         <td>-</td>
         <td>No</td>
-        <td>輸入當儲存時修改儲存數據事件，輸入rows，輸出rows，預設為undefined</td>
+        <td>輸入當儲存時修改儲存數據事件，輸入rows，須同步回傳rows陣列(不支援Promise)，回傳非陣列(例如忘記回傳)時save回傳{ err }且err為固定文字'invalid opt.modifyDataWhenSave: must return an array'，函數拋錯時save回傳{ err }且err為該錯誤，預設為undefined</td>
     </tr><tr>
         <td><code>opt.checkNoDataWhenSave</code></td>
         <td>Boolean</td>
@@ -1343,8 +1343,8 @@
     </thead>
     <tbody><tr>
         <td><code>save</code></td>
-        <td>Array</td>
-        <td>指調用組件的method，無輸入，會回傳當前的name、description、rows所構成的物件</td>
+        <td>Object</td>
+        <td>指調用組件的method，無輸入，會回傳當前的name、description、rows與修改前的nameTemp、descriptionTemp、rowsTemp所構成的物件，無法儲存時回傳{ err }</td>
     </tr><tr>
         <td><code>success</code></td>
         <td>String</td>
@@ -1461,7 +1461,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 24 2026 04:35:33 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Sun Dec 27 2026 12:49:08 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

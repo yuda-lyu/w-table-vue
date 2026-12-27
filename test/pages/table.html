@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-tw">
+<head>
+    <meta charset="UTF-8" />
+    <title>w-table-vue host</title>
+    <!-- 宿主頁: 以本機 vue 開發版(有 Vue warn)掛載 w-table-edit; 待測之 umd 由測試端以 addScriptTag 載入(自 src 臨時打包者) -->
+    <script src="../../node_modules/vue/dist/vue.js"></script>
+    <style>
+        body { margin: 0; padding: 10px; font-family: Arial, 'Microsoft JhengHei', sans-serif; }
+        #bar { margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+    <script>
+        //window.__ev: success 與 error 事件之紀錄 { type, msg, argc }, 依觸發先後
+        //window.__saves: 按宿主頁「save」鈕時, 元件 save() 之回傳值; err 為 Error 者轉為 { name, message }
+        //window.__cb: 測試端之回呼自行記錄之處
+        window.__ev = []
+        window.__saves = []
+        window.__cb = []
+
+        //cvSave, 供跨行程傳回: Error 不可序列化
+        let cvSave = function(res) {
+            let isErr = res && res.err instanceof Error
+            return isErr ? { err: { name: res.err.name, message: res.err.message } } : res
+        }
+
+        //__mount, 測試端於載入 umd 後呼叫(setup, 非 act): cfg 為 { props, style, slots, show }
+        //  slots 為 { 名稱: 文字函數(slotProps) }; show 為 false 時面板先以 display:none 掛載
+        //window.__vm 為宿主之 Vue 實例, 改其 props 即等同使用端改變傳入之屬性
+        window.__mount = function(cfg) {
+            Vue.use(window['w-table-vue'])
+            window.__vm = new Vue({
+                el: '#app',
+                data: {
+                    props: cfg.props || {},
+                    style: cfg.style || { width: '700px', height: '400px' },
+                    show: cfg.show !== false,
+                },
+                render: function(h) {
+                    let scopedSlots = {}
+                    Object.keys(cfg.slots || {}).forEach(function(name) {
+                        scopedSlots[name] = function(p) {
+                            return h('span', { attrs: { 'data-slot': name } }, [cfg.slots[name](p)])
+                        }
+                    })
+                    let rec = function(type) {
+                        return function(msg) {
+                            window.__ev.push({ type: type, msg: msg, argc: arguments.length })
+                        }
+                    }
+                    return h('div', { attrs: { id: 'app' } }, [
+                        h('div', { attrs: { id: 'bar' } }, [
+                            h('button', {
+                                attrs: { id: 'btnSave' },
+                                on: {
+                                    click: function() {
+                                        window.__saves.push(cvSave(window.__vm.$refs.t.save()))
+                                    },
+                                },
+                            }, ['save']),
+                        ]),
+                        h('w-table-edit', {
+                            ref: 't',
+                            attrs: { id: 't' },
+                            style: Object.assign({}, this.style, this.show ? {} : { display: 'none' }),
+                            props: this.props,
+                            scopedSlots: scopedSlots,
+                            on: { success: rec('success'), error: rec('error') },
+                        }),
+                    ])
+                },
+            })
+        }
+    </script>
+</body>
+</html>
