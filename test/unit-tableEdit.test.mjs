@@ -377,6 +377,27 @@ describe('unit-tableEdit', function() {
 
     })
 
+    describe('downloadData(替身表格, 只驗交給 w-aggrid-vue 之選項)', function() {
+
+        it('DL1[紅] kpColumnFormatWhenDownload 於下載數據與下載過濾後數據皆交為 kpColumnFormat; 未給時為 {}', function() {
+            for (let [props, expect] of [[{ kpColumnFormatWhenDownload: { a: '@', b: '0.00' } }, { a: '@', b: '0.00' }], [{}, {}]]) {
+                let { vm, ev } = create({ opt: genOpt(), ...props })
+                let calls = []
+                vm.$refs = {
+                    cmp: {
+                        downloadData: (o) => calls.push(['raw', o.kpColumnFormat]),
+                        downloadDisplayData: (o) => calls.push(['display', o.kpColumnFormat]),
+                    }
+                }
+                vm.downloadData('raw')
+                vm.downloadData('display')
+                assert.deepEqual(calls, [['raw', expect], ['display', expect]])
+                assert.deepEqual(ev, [['success', 'download data successfully'], ['success', 'download data successfully']])
+            }
+        })
+
+    })
+
     describe('addRow(opt.beforeAddRow 之 JSDoc: 須同步回傳有內容之物件, 否則不插入並觸發 error 事件)', function() {
 
         it('AR1[紅] 回傳不是有內容之物件時不插入, 只觸發 1 次 error 事件且為固定文字', function() {

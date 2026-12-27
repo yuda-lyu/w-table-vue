@@ -1,10 +1,13 @@
 //e2e: 數據之載入、編輯、增刪、排序、過濾、存檔與換表(真瀏覽器、真滑鼠鍵盤)
 //規格: src/components/WTableEdit.vue 之 JSDoc、README〈用法〉、sgud/rule/rulebook.md R01、R02
 //案名標[紅]者以 1.0.111 之 src 會紅, 標[對照]者改前改後皆綠
+import fs from 'fs'
 import assert from 'assert/strict'
+import getDataFromExcelFileU8Arr from 'wsemi/src/getDataFromExcelFileU8Arr.mjs'
 import getExcelU8ArrFromData from 'wsemi/src/getExcelU8ArrFromData.mjs'
 import { LAUNCH_HOOK_TIMEOUT_MS, typeIntoInput, waitGridIdle, waitUntilExist } from './tools/e2eLib.mjs'
 import { BUILD_TIMEOUT, buildSrcDist } from './tools/srcDist.mjs'
+import { getFormats } from './tools/readXlsxParts.mjs'
 import { assertClean, cell, clickMenu, clickSave, editCell, ensureBrowser, headCell, menuButton, mountTable, openHost, setProps, tableHeads, tableRows, takeEvents, typeFilter, useTmpDir, waitRowCount } from './tools/e2e-setup.mjs'
 
 
@@ -269,6 +272,42 @@ describe('e2e-tableData', function() {
         assert.deepEqual(r.rows, [{ ...ROWS[0], name: 'avocado' }, ROWS[1], ROWS[2]])
         assert.deepEqual([r.nameTemp, r.descriptionTemp, r.rowsTemp], ['N0', 'D0', ROWS])
         assert.deepEqual(await takeEvents(page), [])
+        assertClean(ctx)
+    })
+
+    //downloadFile, 以真滑鼠點下載鈕並讀回下載檔: data 為內容(值一律轉字串), cols 為各欄之 Excel 格式代碼(未指定之欄不列)
+    let downloadFile = async (page, name) => {
+        let pm = page.waitForEvent('download')
+        await clickMenu(page, name)
+        let u8a = new Uint8Array(fs.readFileSync(await (await pm).path()))
+        let d = await getDataFromExcelFileU8Arr(u8a, { fmt: 'array' })
+        return { data: d[0].data.map((r) => r.map((v) => String(v))), cols: getFormats(u8a).cols }
+    }
+
+    it('ED17[紅] kpColumnFormatWhenDownload: 下載數據、下載過濾後數據與只有表頭之下載, 各欄皆依欄位帶格式而不依位置; 未給時為通用格式', async function() {
+        let page = await mount({
+            props: { useHeadWhenDownload: true, removeIdsWhenDownload: 'id', kpColumnFormatWhenDownload: { id: '0.00', name: '@' } },
+            opt: { kpHead: { id: '主鍵', name: '品名', qty: '數量' } },
+        })
+        assert.deepEqual(await downloadFile(page, 'download'), { data: [['品名', '數量'], ['apple', '20'], ['banana', '5'], ['cherry', '30']], cols: { 0: '@' } })
+
+        await typeFilter(page, 'name', 'an')
+        await waitRowCount(page, 1)
+        await menuButton(page, 'downloadDisplay').waitFor({ state: 'visible' })
+        assert.deepEqual(await downloadFile(page, 'downloadDisplay'), { data: [['品名', '數量'], ['banana', '5']], cols: { 0: '@' } })
+
+        //無數據列: 只有表頭 1 列, 供填寫後上傳
+        await setProps(page, (p) => {
+            p.opt = { ...p.opt, rows: [] }
+        })
+        await waitRowCount(page, 0)
+        assert.deepEqual(await downloadFile(page, 'download'), { data: [['品名', '數量']], cols: { 0: '@' } })
+
+        await setProps(page, (p) => {
+            p.kpColumnFormatWhenDownload = undefined
+        })
+        assert.deepEqual(await downloadFile(page, 'download'), { data: [['品名', '數量']], cols: {} })
+        assert.deepEqual((await takeEvents(page)).map((v) => v[0]), ['success', 'success', 'success', 'success'])
         assertClean(ctx)
     })
 

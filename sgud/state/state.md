@@ -20,7 +20,7 @@
 | 表格高度隨面板、選單與資訊區計算 | 完成 | R04 | U HT1～HT5、H EH1～EH8 |
 | 顯示模式(`editable` 為 false) | 完成 | — | D ED3、H EH1、EH2 |
 | Excel 上傳 | 完成 | R02、R03 | U UP1～UP7、D ED14～ED16 |
-| Excel 下載(全部、過濾後、只有表頭) | 完成,無自動測試 | R03〈不套〉 | 無 |
+| Excel 下載(全部、過濾後、只有表頭)與各欄之 Excel 格式(`kpColumnFormatWhenDownload`) | 完成;檔名、分頁名與兩個掛鉤之轉交無自動測試 | R03〈不套〉 | U DL1、D ED17 |
 | slot 轉發(`infor`、`btns-left`、`btns-right`、`head-render`、`head-tooltip`、`cell-render`、`cell-tooltip`)與樣式、文字類 prop | 完成,無自動測試 | — | 無(範例頁) |
 
 ## 已知缺口與待辦
@@ -29,12 +29,12 @@
 - `opt.beforeAddRow`、`opt.modifyDataWhenSave` 不支援非同步函數:依不合約定處理;其 Promise 若為拒絕,瀏覽器另記一次未處理之拒絕.
 - `opt.kpCellFormat`、`opt.kpRowStyle` 等原樣交給 w-aggrid-vue 之回呼拋錯時整張表不顯示,屬 w-aggrid-vue 之行為(`sgud/feedback/feedback.md` 2).
 - 只換 `opt` 內之函數而其他設定不變時,交給 w-aggrid-vue 之函數不更新(R02).
-- 下載之實際內容、slot 轉發未有自動測試.
+- 下載之檔名、分頁名與兩個掛鉤之轉交、slot 轉發未有自動測試.
 
-## 最近一次驗證(2026-12-27)
+## 最近一次驗證(2026-12-28)
 
-- 對象:工作樹(1.0.111 之後,未發布);`dist` 未重建.
-- `npm test`:62 passing、0 failing(`unit-` 34、`e2e-tableData` 16、`e2e-tableCallbackHeight` 12).
+- 對象:工作樹(1.0.114 發布前;w-aggrid-vue 2.1.106);`dist` 由發布流程重建.
+- `npm test`:64 passing、0 failing(`unit-` 35、`e2e-tableData` 17、`e2e-tableCallbackHeight` 12;ED17 須 w-aggrid-vue 2.1.106 以上;DL1、ED17 對 1.0.113 之元件皆紅).
 - 改前之元件:標[紅]者全部轉紅,標[對照]者全部通過;各處改動逐一改回,各至少一案轉紅.
 - 變異檢查(U,外審前之程式):36 個全數被殺.
 - 範例頁(`test-html/`,新打包之 umd、不連網)7 頁操作無主控台錯誤(外審前之程式).

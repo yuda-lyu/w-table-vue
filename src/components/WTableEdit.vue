@@ -309,6 +309,7 @@ import WAggridVue from 'w-aggrid-vue/src/components/WAggridVue.vue'
  * @vue-prop {Function} [funGetMatHookWhenDownload=null] 輸入下載Excel檔案時針對mat數據階段的攔截處理函數，輸入為首列為表頭之二維陣列(已經funGetLtdtHookWhenDownload處理)，須同步回傳處理後之二維陣列(不支援Promise)且至少一列非空，無數據列且funGetLtdtHookWhenDownload未加入數據時只含表頭1列，回傳不合約定或函數拋錯時觸發error事件且不產生檔案，預設為null
  * @vue-prop {Boolean} [useHeadWhenDownload=false] 輸入下載Excel檔案時是否將欄位鍵值轉換成head布林值，此需提供opt.kpHead物件，若欲將下載之檔案填寫後上傳回來，須以opt.kpConvertKeysWhenUploadData將表頭名稱對回欄位鍵值，且opt.kpHead之名稱須非空且不重複，預設為false
  * @vue-prop {Boolean} [useCellFormatWhenDownload=true] 輸入下載Excel檔案時是否依opt.kpCellFormat格式化各欄值布林值，true時下載內容與畫面一致(有格式化函數之欄為格式化後字串)，false時下載原值，無opt.kpCellFormat時無作用，對應w-aggrid-vue之downloadData與downloadDisplayData之useFormat，預設為true
+ * @vue-prop {Object} [kpColumnFormatWhenDownload={}] 輸入下載Excel檔案時各欄之儲存格格式物件，鍵為欄位key、值為Excel格式代碼字串(例如'@'為文字、'0.00'為2位小數)，套用於整欄(含表頭與其後尚無資料之儲存格)，作用於下載數據、下載過濾後數據與只有表頭之下載，未指定之欄為通用格式；下載之檔欲填寫後上傳時，文字欄給'@'可使輸入之'1-3'、'0780809014'維持原文字，不被Excel轉為日期或數值，對應w-aggrid-vue之downloadData與downloadDisplayData之kpColumnFormat，預設{}
  * @vue-prop {String} [fileNameWhenDownload='data.xlsx'] 輸入下載Excel檔案時儲存檔名稱字串，無副檔名時自動補'.xlsx'，預設'data.xlsx'
  * @vue-prop {String} [sheetNameWhenDownload='data'] 輸入下載Excel檔案時sheet名稱字串，須符合Excel分頁名稱規則(至多31字且表情符號等計2字、不含[ ] : * ? / \、首尾非單引號、非History)，不符時改用'data'，預設'data'
  * @vue-prop {Boolean} [editable=false] 輸入是否可編輯布林值，可被opt.defCellEditable複寫，預設為false
@@ -504,6 +505,12 @@ export default {
         useCellFormatWhenDownload: {
             type: Boolean,
             default: true,
+        },
+        kpColumnFormatWhenDownload: {
+            type: Object,
+            default: () => {
+                return {}
+            },
         },
         fileNameWhenDownload: {
             type: String,
@@ -1229,6 +1236,7 @@ export default {
                     funGetMatHook: vo.funGetMatHookWhenDownload,
                     useHead: vo.useHeadWhenDownload, //default: false
                     useFormat: vo.useCellFormatWhenDownload, //default: true, 依opt.kpCellFormat格式化使下載與畫面一致
+                    kpColumnFormat: vo.kpColumnFormatWhenDownload, //default: {}, 各欄於Excel之儲存格格式, 文字欄給'@'者於Excel填寫時不被轉為日期或數值
                     fileName: vo.fileNameWhenDownload, //default: 'data.xlsx'
                     sheetName: vo.sheetNameWhenDownload, //default: data
                 })
