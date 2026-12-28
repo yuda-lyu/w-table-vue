@@ -171,6 +171,10 @@ export default {
 
 ## Breaking changes
 
+版本晚於 1.0.115:
+
+- **儲存格一律顯示為文字,不解析為 HTML**:沒有使用 `cell-render` slot 時,資料值與 `opt.kpCellFormat` 之回傳值一律照原文顯示(`<b>a</b>` 顯示為這 8 個字元).要顯示元素、樣式或連結者改用 `cell-render` slot.
+
 版本晚於 1.0.111:
 
 - **未給 `opt.keys` 時,欄位取 `opt.rows` 全部列之欄位聯集**(依首次出現之順序).原整張表不顯示、亦無新增列鈕,`save` 之 `rows` 為空陣列.

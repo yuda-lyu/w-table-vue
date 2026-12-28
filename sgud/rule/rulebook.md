@@ -52,3 +52,9 @@
 - **why**:原取自不存在之 `rows.0` 而恆為空,整張表不顯示(2026-12-27 修正).
 - **站點全集**:`useKeys` 1 處 ⇒ 已套.盤點:`git grep -nE "getltdtkeys|rows\.0|rows\[0\]" -- src/components`(應只有 `getltdtkeys` 之匯入與使用各 1 筆).
 - **對應測試**:`test/unit-tableEdit.test.mjs` UK1～UK4;`test/e2e-tableData.test.mjs` ED1.
+
+## R06 儲存格文字一律顯示為文字,不解析為 HTML
+
+- **規則**:沒有使用 `cell-render` slot 時,資料值與 `opt.kpCellFormat` 之回傳值照原文顯示;要顯示元素者只有 `cell-render` slot 一途.本套件不自行繪製儲存格,由 w-aggrid-vue 負責,其版本須 2.1.108 以上.本套件之其他文字(名稱、說明、選單)以 Vue 之文字插值顯示,不用 `v-html`.
+- **盤點**:`git grep -nE "v-html|innerHTML" -- src/components`(應為 0 筆).
+- **對應測試**:`test/e2e-tableData.test.mjs` ED18.

@@ -10,6 +10,7 @@
 |---|---|---|---|
 | 載入數據與欄位(`opt.keys`、`opt.kpHead`、`hideIds`) | 完成 | R01、R02 | D ED2 |
 | 未給 `opt.keys` 時取全部列之欄位聯集 | 完成 | R05 | U UK1～UK4、D ED1 |
+| 儲存格文字原樣顯示(不解析為 HTML) | 完成 | R06 | D ED18 |
 | 名稱與說明之顯示與編輯 | 完成 | — | D ED2～ED4 |
 | 新增列(`opt.beforeAddRow`) | 完成 | R03 | U AR1～AR4、D ED6、H EC2 |
 | 刪除勾選列(`checkId`) | 完成 | R01 | D ED7、ED10、ED13 |
@@ -31,7 +32,12 @@
 - 只換 `opt` 內之函數而其他設定不變時,交給 w-aggrid-vue 之函數不更新(R02).
 - 下載之檔名、分頁名與兩個掛鉤之轉交、slot 轉發未有自動測試.
 
-## 最近一次驗證(2026-12-28)
+## 最近一次驗證(2026-12-29)
+
+- 對象:工作樹(1.0.115 之後、發布前;w-aggrid-vue 2.1.108,儲存格一律顯示為文字).
+- `npm test`:65 passing、0 failing(新增 ED18;對 w-aggrid-vue 2.1.107 轉紅).
+
+## 前次驗證(2026-12-28)
 
 - 對象:工作樹(1.0.114 發布前;w-aggrid-vue 2.1.106);`dist` 由發布流程重建.
 - `npm test`:64 passing、0 failing(`unit-` 35、`e2e-tableData` 17、`e2e-tableCallbackHeight` 12;ED17 須 w-aggrid-vue 2.1.106 以上;DL1、ED17 對 1.0.113 之元件皆紅).

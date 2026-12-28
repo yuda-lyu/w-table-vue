@@ -378,4 +378,29 @@ describe('e2e-tableData', function() {
         assertClean(ctx)
     })
 
+    it('ED18[紅] 含標籤或實體之資料值與格式化回傳值: 原樣顯示為文字, 編輯與存檔亦同', async function() {
+        await mountTable(ctx, (rows) => ({
+            props: {
+                name: 'N0',
+                editable: true,
+                opt: { keys: ['id', 'name', 'qty'], rows, kpCellFormat: { qty: (v) => `<i>${v}</i>` } },
+            },
+        }), [
+            { id: 'r1', name: '<b>a</b>', qty: 1 },
+            { id: 'r2', name: 'a & b &amp; c', qty: 2 },
+            { id: 'r3', name: '<hr class="x">c', qty: 3 },
+        ])
+        let page = ctx.page
+        assert.deepEqual((await tableRows(page)).map((v) => [v.name, v.qty]), [['<b>a</b>', '<i>1</i>'], ['a & b &amp; c', '<i>2</i>'], ['<hr class="x">c', '<i>3</i>']])
+        await editCell(page, 0, 'name', '<u>e</u>')
+        await waitGridIdle(page, { minCells: 9 }) //編輯後該格會重繪一次, 靜止後才讀
+        assert.equal((await tableRows(page))[0].name, '<u>e</u>')
+        //innerTags, 文字被解析時才會出現於儲存格內之元素
+        let innerTags = await page.evaluate(() => Array.from(document.querySelectorAll('#t .ag-cell b, #t .ag-cell i, #t .ag-cell u, #t .ag-cell hr')).length)
+        assert.equal(innerTags, 0)
+        let r = await clickSave(page)
+        assert.deepEqual(r.rows.map((v) => v.name), ['<u>e</u>', 'a & b &amp; c', '<hr class="x">c'])
+        assertClean(ctx)
+    })
+
 })
