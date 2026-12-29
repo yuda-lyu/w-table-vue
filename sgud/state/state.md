@@ -18,7 +18,7 @@
 | 過濾與下載過濾後數據鈕之顯示 | 完成 | R01 | D ED9、ED13 |
 | 存檔 `save`(修改前後之值、必填名稱、無數據之檢核、`opt.modifyDataWhenSave`) | 完成 | R03 | U SV1～SV6、D ED4～ED6、ED10、H EC1 |
 | 換表重建(`opt` 換新);只換設定時保留未存之數據 | 完成 | R02 | U ST1～ST5、D ED11、ED12、ED15 |
-| 表格高度隨面板、選單與資訊區計算 | 完成 | R04 | U HT1～HT5、H EH1～EH8 |
+| 表格高度隨面板(含執行期改變高度)、選單與資訊區計算 | 完成 | R04 | U HT1～HT7、H EH1～EH11 |
 | 顯示模式(`editable` 為 false) | 完成 | — | D ED3、H EH1、EH2 |
 | Excel 上傳 | 完成 | R02、R03 | U UP1～UP7、D ED14～ED16 |
 | Excel 下載(全部、過濾後、只有表頭)與各欄之 Excel 格式(`kpColumnFormatWhenDownload`) | 完成;檔名、分頁名與兩個掛鉤之轉交無自動測試 | R03〈不套〉 | U DL1、D ED17 |
@@ -26,18 +26,22 @@
 
 ## 已知缺口與待辦
 
-- 面板高度由使用端於執行期改變而視窗大小不變時,表格高度不重算(R04〈既有限制〉).
 - `opt.beforeAddRow`、`opt.modifyDataWhenSave` 不支援非同步函數:依不合約定處理;其 Promise 若為拒絕,瀏覽器另記一次未處理之拒絕.
 - `opt.kpCellFormat`、`opt.kpRowStyle` 等原樣交給 w-aggrid-vue 之回呼拋錯時整張表不顯示,屬 w-aggrid-vue 之行為(`sgud/feedback/feedback.md` 2).
 - 只換 `opt` 內之函數而其他設定不變時,交給 w-aggrid-vue 之函數不更新(R02).
 - 下載之檔名、分頁名與兩個掛鉤之轉交、slot 轉發未有自動測試.
 
-## 最近一次驗證(2026-12-29)
+## 最近一次驗證(2026-12-29,執行期改變面板高度)
+
+- 對象:工作樹(1.0.116 之後、發布前;w-component-vue 2.5.126、w-aggrid-vue 2.1.108).
+- `npm test`:71 passing、0 failing(新增 HT6、HT7、EH9 兩案、EH10、EH11).改前之元件 EH9 兩案與 EH10 轉紅;以捨入為整數之 `offsetHeight` 計算者 EH11 轉紅.
+
+## 前次驗證(2026-12-29,儲存格顯示為文字)
 
 - 對象:工作樹(1.0.115 之後、發布前;w-aggrid-vue 2.1.108,儲存格一律顯示為文字).
 - `npm test`:65 passing、0 failing(新增 ED18;對 w-aggrid-vue 2.1.107 轉紅).
 
-## 前次驗證(2026-12-28)
+## 更早之驗證(2026-12-28)
 
 - 對象:工作樹(1.0.114 發布前;w-aggrid-vue 2.1.106);`dist` 由發布流程重建.
 - `npm test`:64 passing、0 failing(`unit-` 35、`e2e-tableData` 17、`e2e-tableCallbackHeight` 12;ED17 須 w-aggrid-vue 2.1.106 以上;DL1、ED17 對 1.0.113 之元件皆紅).

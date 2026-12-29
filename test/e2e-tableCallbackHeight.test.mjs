@@ -227,6 +227,64 @@ describe('e2e-tableCallbackHeight', function() {
             assertClean(ctx)
         })
 
+        for (let [enableMenu, enableInfor] of [[true, true], [false, false]]) {
+
+            it(`EH9[紅] 視窗不變而使用端於執行期改變面板高度時重算, 增高、減低與回復皆填滿: enableMenu=${enableMenu}, enableInfor=${enableInfor}`, async function() {
+                let page = await mountH({ editable: false, menu: enableMenu, infor: enableInfor })
+                await assertFill(page, 400, enableMenu, '掛載')
+                for (let h of [560, 300, 400]) {
+                    await page.evaluate((v) => {
+                        window.__vm.style = { width: '700px', height: `${v}px` }
+                    }, h)
+                    await assertFill(page, h, enableMenu, `面板高 ${h}`)
+                }
+                assertClean(ctx)
+            })
+
+        }
+
+        it('EH10[紅] 面板高度由使用端於視窗縮放事件後才更新時, 每次縮放後皆填滿當次之高度, 不停在前一次之高度', async function() {
+            let page = await mountH({ editable: true, menu: false, infor: false, style: { width: '700px', height: '700px' } })
+            await assertFill(page, 700, false, '掛載')
+            await page.evaluate(() => {
+                window.addEventListener('resize', () => {
+                    setTimeout(() => {
+                        window.__vm.style = { width: '700px', height: `${window.innerHeight - 100}px` }
+                    }, 100)
+                })
+            })
+            for (let height of [600, 900, 700]) {
+                await page.setViewportSize({ width: 1000, height })
+                await assertFill(page, height - 100, false, `視窗高 ${height}`)
+            }
+            assertClean(ctx)
+        })
+
+        it('EH11[對照] 面板未給高度而位置、內距與選單列之高皆有小數: 表格維持下限 200, 不因自身撐高面板而逐次改變', async function() {
+            let page = await mountH({ editable: true, menu: true, infor: true, style: { width: '700px', padding: '0.3px', fontSize: '13.7px' } })
+            for (let top of [0.4, 0.7]) {
+                await page.evaluate((v) => {
+                    document.querySelector('#bar').style.marginBottom = `${10 + v}px`
+                    document.querySelector('#t > div > div').style.paddingTop = `${v}px`
+                }, top)
+                await waitGridIdle(page, { minCells: 1, stableMs: 1200 })
+                let hs = await page.evaluate(() => {
+                    let g = document.querySelector('#t .ag-root-wrapper')
+                    return new Promise((resolve) => {
+                        let rs = [g.getBoundingClientRect().height]
+                        let ob = new ResizeObserver(() => rs.push(g.getBoundingClientRect().height))
+                        ob.observe(g)
+                        setTimeout(() => {
+                            ob.disconnect()
+                            resolve(rs)
+                        }, 1500)
+                    })
+                })
+                assert.ok(hs.every((h) => Math.abs(h - 200) < 0.05), `位移 ${top}: 表格高 ${hs}`)
+            }
+            assertClean(ctx)
+        })
+
         it('EH6[對照] 供偵測用之墊高不改變版面: 表格上緣即選單列之下緣', async function() {
             let page = await mountH({ editable: true, menu: true, infor: false })
             let r = await page.evaluate(() => {

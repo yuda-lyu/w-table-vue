@@ -37,13 +37,15 @@
 
 ## R04 表格高度為面板高度扣除選單區高度;選單區之高度恆須能被偵測
 
-- **規則**:`src/components/WTableEdit.vue` 之 `domresize` 計算 `tableHeight = max(面板內容區高度 - 選單區高度, 200)`,面板內容區高度為根元素之 `offsetHeight` 扣除其上下框線與內距(使用端可直接於元件給之),選單區(選單列加資訊區)皆不顯示時選單區高度為 0,不得以選單區高度大於 0 為計算之前提.選單區之 `padding-bottom` 墊高 `menuDetectHeight`(1px),以同值之負 `margin-bottom` 抵銷,計算時扣除;三處(模板、`data`、`domresize`)同時改.
+- **規則**:`src/components/WTableEdit.vue` 之 `domresize` 計算 `tableHeight = max(面板內容區高度 - 選單區高度, 200)`.兩者皆由 `getContentHeight` 取計算後樣式之小數高度,不含上下框線與內距(使用端可直接於元件給之;`box-sizing` 兩種皆同),相減後取至 0.1px.選單區(選單列加資訊區)皆不顯示時選單區高度為 0,不得以選單區高度大於 0 為計算之前提.選單區之 `padding-bottom` 墊高 `menuDetectHeight`(1px),以同值之負 `margin-bottom` 抵銷,為內距故不計入.
+- **監看兩處**:選單區(`v-domresize` 預設,含視窗縮放)與根元素(`{event:'resize'}`,只取元素本身之尺寸改變).
 - **why**:`v-domresize` 對高度為 0 之元素不發出事件,視窗縮放亦然;選單與資訊區皆不顯示時若不墊高,掛載、執行期關閉、視窗縮放、由隱藏轉為顯示皆不會重算,表格停在約 2px 或前一次之高度(2026-12-27 修正).
 - **why(框線與內距)**:未扣除者,表格超出面板內緣;面板未給高度時,表格撐高面板,每次重算(切換選單、視窗縮放)再增高同一量(1.0.111 顯示選單時即如此,2026-12-27 修正).
+- **why(監看根元素)**:使用端於執行期改變面板高度而視窗與選單區不變者,只監看選單區即不重算;面板高度於視窗縮放事件之後才更新者,表格恆停在前一次之高度(2026-12-29 修正,#439).
+- **why(取小數高度)**:面板未給高度時由表格撐開,重算之結果又改變面板而再觸發.算得之值須等於現值才會停住:以捨入為整數之 `offsetHeight` 計算者,位置、內距、選單高有小數時表格停在 200.4 等值而非 200(實測),且捨入方式依瀏覽器而異.
 - **不採用**:以 `watch` 監看 `enableMenu`、`enableInfor`:漏掉視窗縮放、隱藏後顯示.
-- **既有限制**:面板之高度由使用端於執行期改變而視窗大小不變時不重算(只監看選單區).
-- **站點全集**:依選單、資訊區之顯示決定之尺寸計算 1 處 ⇒ 已套.盤點:`git grep -nE "tableHeight|menuDetectHeight|offsetHeight" -- src/components`(`tableHeight` 之寫入 3 處:`data` 初值、`domresize`、`default`).
-- **對應測試**:`test/unit-tableEdit.test.mjs` HT1～HT5;`test/e2e-tableCallbackHeight.test.mjs` EH1～EH8.
+- **站點全集**:依選單、資訊區之顯示決定之尺寸計算 1 處 ⇒ 已套.盤點:`git grep -nE "tableHeight|menuDetectHeight|offsetHeight|getContentHeight" -- src/components`(`tableHeight` 之寫入 3 處:`data` 初值、`domresize`、`default`;`offsetHeight` 只見於註解).
+- **對應測試**:`test/unit-tableEdit.test.mjs` HT1～HT7;`test/e2e-tableCallbackHeight.test.mjs` EH1～EH11.
 
 ## R05 未給 `opt.keys` 時,欄位為 `opt.rows` 全部列之欄位聯集
 

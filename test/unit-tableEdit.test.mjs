@@ -474,14 +474,26 @@ describe('unit-tableEdit', function() {
             }
         })
 
-        //menu 為選單區元素之 offsetHeight(含供偵測用之墊高 1), null 為選單區元素不存在; box 為面板元素之框線與內距
-        let calc = (panel, menu, box = {}) => {
+        //panel 為面板元素含框線與內距之高度, menu 為選單區元素含供偵測用之墊高 1 之高度(null 為選單區元素不存在); box 為面板元素之框線與內距
+        //sizing 為兩元素之 box-sizing: 計算後樣式之 height 於 border-box 含框線與內距, 於 content-box 不含; 兩種須得相同結果
+        const ZERO = { borderTopWidth: '0px', borderBottomWidth: '0px', paddingTop: '0px', paddingBottom: '0px' }
+        let cssOf = (h, box, sizing) => {
+            let cs = { ...ZERO, ...box }
+            let edge = Object.keys(ZERO).reduce((s, k) => s + parseFloat(cs[k]), 0)
+            return { ...cs, boxSizing: sizing, height: h === 'auto' ? h : `${sizing === 'border-box' ? h : h - edge}px` }
+        }
+        let calcBy = (sizing, panel, menu, box) => {
             let { vm } = create({ opt: genOpt() })
-            globalThis.getComputedStyle = () => ({ borderTopWidth: '0px', borderBottomWidth: '0px', paddingTop: '0px', paddingBottom: '0px', ...box })
-            vm.$el = { offsetHeight: panel }
-            vm.$refs = menu === null ? {} : { menu: { offsetHeight: menu } }
+            globalThis.getComputedStyle = (ele) => ele.cs
+            vm.$el = { cs: cssOf(panel, box, sizing) }
+            vm.$refs = menu === null ? {} : { menu: { cs: cssOf(menu, { paddingBottom: '1px' }, sizing) } }
             vm.domresize()
             return vm.tableHeight
+        }
+        let calc = (panel, menu, box = {}) => {
+            let r = calcBy('border-box', panel, menu, box)
+            assert.equal(calcBy('content-box', panel, menu, box), r, 'box-sizing 不影響結果')
+            return r
         }
 
         it('HT1[紅] 選單與資訊區皆不顯示(選單區高度 0)時為面板高度', function() {
@@ -505,6 +517,24 @@ describe('unit-tableEdit', function() {
             assert.equal(calc(400, null, { paddingBottom: '7.5px' }), 392.5)
             assert.equal(calc(400, 1, { borderLeftWidth: '5px', paddingRight: '5px' }), 400)
             assert.equal(calc(224, 1, { borderTopWidth: '5px', borderBottomWidth: '5px', paddingTop: '7px', paddingBottom: '7px' }), 200)
+        })
+
+        it('HT6[紅] 面板與選單區之高度有小數時不先捨入為整數, 結果取至 0.1px', function() {
+            assert.equal(calc(400.4, 41.3), 360.1)
+            assert.equal(calc(400.6, 41.7), 359.9)
+            //面板未給高度而由表格撐開: 計算後樣式只有約 3 位小數, 仍須得回原高, 否則每次重算皆改變
+            for (let h of [200, 243.7, 560.3]) {
+                for (let menu of [41.296875, 47.515625, 117.015625]) {
+                    let laid = Math.floor(h * 64) / 64
+                    let panel = Number((laid + menu - 1).toFixed(3))
+                    assert.equal(calc(panel, Number(menu.toFixed(3))), h, `h=${h}, menu=${menu}`)
+                }
+            }
+        })
+
+        it('HT7[對照] 面板不顯示(計算後高度為 auto)時為 200', function() {
+            assert.equal(calc('auto', null), 200)
+            assert.equal(calc('auto', 47), 200)
         })
 
         it('HT4[紅] 選單區墊高 1px 並以負外距抵銷, 使其高度恆大於 0 而能被偵測', function() {

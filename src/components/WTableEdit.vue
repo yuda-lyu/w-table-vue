@@ -2,6 +2,8 @@
     <div
         :changeParamsForInfor="changeParamsForInfor"
         :changeParamsForTable="changeParamsForTable"
+        v-domresize="{event:'resize'}"
+        @domresize="domresize"
     >
         <template v-if="hasEffUseOpt">
 
@@ -289,6 +291,25 @@ import domResize from 'w-component-vue/src/js/domResize.mjs'
 import parseSpace from 'w-component-vue/src/js/parseSpace.mjs'
 import convertColor from 'w-component-vue/src/js/convertColor.mjs'
 import WAggridVue from 'w-aggrid-vue/src/components/WAggridVue.vue'
+
+
+//getContentHeight, 元素內容區之高度(不含框線與內距), 為計算後樣式之小數值, 不用捨入為整數之offsetHeight; 元素不存在或不顯示('auto')者為0
+function getContentHeight(ele) {
+    if (!ele) {
+        return 0
+    }
+    let cs = getComputedStyle(ele)
+    let h = parseFloat(cs.height)
+    if (!Number.isFinite(h)) {
+        return 0
+    }
+    if (cs.boxSizing === 'border-box') {
+        each(['borderTopWidth', 'borderBottomWidth', 'paddingTop', 'paddingBottom'], (k) => {
+            h -= parseFloat(cs[k])
+        })
+    }
+    return h
+}
 
 
 /**
@@ -638,7 +659,7 @@ export default {
             mdiTextBoxPlusOutline,
 
             tableHeight: 1, //ag-grid需先給予最小高度供顯示, resize才會驅動
-            menuDetectHeight: 1, //選單區供尺寸偵測用之墊高(px), 使其高度恆大於0, 計算表格高度時須扣除
+            menuDetectHeight: 1, //選單區供尺寸偵測用之墊高(px), 使其高度恆大於0, 為內距而不計入選單區之內容區高度
 
             showPickUploadMode: false,
 
@@ -896,19 +917,10 @@ export default {
 
             let vo = this
 
-            //panelHeight, 面板內容區高度, 須扣除使用端直接於組件所給之框線與內距, 否則表格超出面板內緣, 面板未給高度時每次重算皆再增高
-            let panelHeight = get(vo, '$el.offsetHeight', 0)
-            if (panelHeight > 0) {
-                let cs = getComputedStyle(vo.$el)
-                each(['borderTopWidth', 'borderBottomWidth', 'paddingTop', 'paddingBottom'], (k) => {
-                    panelHeight -= parseFloat(cs[k])
-                })
-            }
-
-            //tableHeight, 面板內容區高度扣除選單區(含資訊區)高度, 兩者皆不顯示時選單區高度為0
+            //tableHeight, 面板內容區高度扣除選單區(含資訊區)內容區高度, 兩者皆不顯示時選單區高度為0; 面板自身亦受監看, 未給高度之面板由表格撐開, 故算得之值須等於現值才不會逐次改變: 高度取小數, 結果取至0.1px以消去版面單位(1/64px)之捨入
             let minHeight = 200
-            let menuHeight = get(vo, '$refs.menu.offsetHeight', vo.menuDetectHeight) - vo.menuDetectHeight
-            vo.tableHeight = Math.max(panelHeight - menuHeight, minHeight)
+            let h = getContentHeight(vo.$el) - getContentHeight(vo.$refs.menu)
+            vo.tableHeight = Math.max(Math.round(h * 10) / 10, minHeight)
 
         },
 
