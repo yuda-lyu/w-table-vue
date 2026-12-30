@@ -1,6 +1,6 @@
 //e2e: 使用端回呼之回傳值(R03)與表格高度(R04)(真瀏覽器、真滑鼠)
 //規格: src/components/WTableEdit.vue 之 JSDoc、sgud/rule/rulebook.md R03、R04
-//案名標[紅]者以 1.0.111 之 src 會紅, 標[對照]者改前改後皆綠
+//案名標[紅]者以修正前之 src 會紅(加入該案時之前一版), 標[對照]者改前改後皆綠
 import assert from 'assert/strict'
 import { LAUNCH_HOOK_TIMEOUT_MS, waitGridIdle, waitUntilExist } from './tools/e2eLib.mjs'
 import { BUILD_TIMEOUT, buildSrcDist } from './tools/srcDist.mjs'
@@ -260,30 +260,73 @@ describe('e2e-tableCallbackHeight', function() {
             assertClean(ctx)
         })
 
-        it('EH11[對照] 面板未給高度而位置、內距與選單列之高皆有小數: 表格維持下限 200, 不因自身撐高面板而逐次改變', async function() {
-            let page = await mountH({ editable: true, menu: true, infor: true, style: { width: '700px', padding: '0.3px', fontSize: '13.7px' } })
-            for (let top of [0.4, 0.7]) {
-                await page.evaluate((v) => {
-                    document.querySelector('#bar').style.marginBottom = `${10 + v}px`
-                    document.querySelector('#t > div > div').style.paddingTop = `${v}px`
-                }, top)
-                await waitGridIdle(page, { minCells: 1, stableMs: 1200 })
-                let hs = await page.evaluate(() => {
-                    let g = document.querySelector('#t .ag-root-wrapper')
-                    return new Promise((resolve) => {
-                        let rs = [g.getBoundingClientRect().height]
-                        let ob = new ResizeObserver(() => rs.push(g.getBoundingClientRect().height))
-                        ob.observe(g)
-                        setTimeout(() => {
-                            ob.disconnect()
-                            resolve(rs)
-                        }, 1500)
-                    })
-                })
-                assert.ok(hs.every((h) => Math.abs(h - 200) < 0.05), `位移 ${top}: 表格高 ${hs}`)
-            }
-            assertClean(ctx)
-        })
+        //recalc, 於尺寸靜止後連續重算兩次(以視窗縮放事件觸發), 每次等過場與後續之重算結束; 回傳 { calc: 期間算得之表格高度(含靜止時之現值, 依先後), drawn: 期間畫面之表格高度 }
+        let recalc = async (page) => {
+            await waitGridIdle(page, { minCells: 1, stableMs: 800 })
+            return page.evaluate(async () => {
+                let t = window.__vm.$refs.t
+                let g = document.querySelector('#t .ag-root-wrapper')
+                let calc = [t.tableHeight]
+                let drawn = []
+                let ob = new ResizeObserver(() => drawn.push(g.getBoundingClientRect().height))
+                ob.observe(g)
+                let unwatch = t.$watch('tableHeight', (h) => calc.push(h))
+                for (let i = 0; i < 2; i++) {
+                    window.dispatchEvent(new Event('resize'))
+                    await new Promise((resolve) => setTimeout(resolve, 700))
+                    calc.push(t.tableHeight)
+                }
+                unwatch()
+                ob.disconnect()
+                return { calc, drawn }
+            })
+        }
+
+        for (let boxSizing of ['content-box', 'border-box']) {
+
+            it(`EH11[對照] 面板未給高度而位置、四邊之內距與框線、選單列之高皆有小數: 表格維持下限 200, 連續兩次重算之值全等: ${boxSizing}`, async function() {
+                let page = await mountH({ editable: true, menu: true, infor: true, style: { width: '700px', boxSizing, padding: '0.3px 0.6px 0.7px 0.4px', border: '1.3px solid #aaa', borderBottomWidth: '2.6px', fontSize: '13.7px' } })
+                for (let top of [0.4, 0.7]) {
+                    await page.evaluate((v) => {
+                        document.querySelector('#bar').style.marginBottom = `${10 + v}px`
+                        document.querySelector('#t > div > div').style.paddingTop = `${v}px`
+                    }, top)
+                    let { calc, drawn } = await recalc(page)
+                    assert.deepEqual(calc, [200, 200, 200], `位移 ${top}`)
+                    assert.ok(drawn.length > 0 && drawn.every((h) => Math.abs(h - 200) < 0.05), `位移 ${top}: 表格高 ${drawn}`)
+                }
+                assertClean(ctx)
+            })
+
+            it(`EH12[${boxSizing === 'border-box' ? '紅' : '對照'}] 執行期只改面板之垂直內距、框線或高度時重算, 表格填滿面板之內容區, 其後連續重算之值全等: ${boxSizing}`, async function() {
+                let base = { width: '700px', height: '400px', boxSizing, border: '0px solid #aaa', padding: '0px' }
+                let page = await mountH({ editable: false, menu: false, infor: false, style: base })
+                await waitTableHeight(page, 400)
+                //ans 為內容區高度: border-box 為高度扣除上下內距與框線, content-box 為高度
+                let isBorder = boxSizing === 'border-box'
+                for (let [style, h, edge] of [
+                    [{ padding: '30px 0' }, 400, 60],
+                    [{ padding: '10.4px 0' }, 400, 20.8],
+                    [{ borderWidth: '20px 0' }, 400, 40],
+                    [{ borderWidth: '0px', padding: '0px' }, 400, 0],
+                    [{ height: '500px' }, 500, 0],
+                    [{ height: '433.37px', padding: '7.7px 0 3.3px 0' }, 433.37, 11],
+                ]) {
+                    await page.evaluate((s) => {
+                        window.__vm.style = s
+                    }, { ...base, ...style })
+                    let ans = isBorder ? h - edge : h
+                    await waitTableHeight(page, ans)
+                    let { calc, drawn } = await recalc(page)
+                    let label = JSON.stringify(style)
+                    assert.ok(Math.abs(calc[0] - ans) < 0.1, `${label}: 表格高度 ${calc[0]}, 應為 ${ans}`)
+                    assert.deepEqual(calc, [calc[0], calc[0], calc[0]], label)
+                    assert.ok(drawn.length > 0 && drawn.every((v) => Math.abs(v - calc[0]) < 0.1), `${label}: 表格高 ${drawn}`)
+                }
+                assertClean(ctx)
+            })
+
+        }
 
         it('EH6[對照] 供偵測用之墊高不改變版面: 表格上緣即選單列之下緣', async function() {
             let page = await mountH({ editable: true, menu: true, infor: false })

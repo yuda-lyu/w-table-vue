@@ -2,7 +2,7 @@
     <div
         :changeParamsForInfor="changeParamsForInfor"
         :changeParamsForTable="changeParamsForTable"
-        v-domresize="{event:'resize'}"
+        v-domresize="{event:'resize',getSize:getPanelSize}"
         @domresize="domresize"
     >
         <template v-if="hasEffUseOpt">
@@ -15,8 +15,8 @@
                 @domresize="domresize"
             >
 
-                <!-- 編輯模式 -->
-                <template v-if="editable">
+                <!-- 編輯模式, 各部分皆依useEditable, 不直接取editable -->
+                <template v-if="useEditable">
 
                     <div
                         :style="`${useInforPadding}`"
@@ -56,7 +56,7 @@
 
                             <slot
                                 name="btns-left"
-                                :editable="editable"
+                                :editable="useEditable"
                             ></slot>
 
                             <WButtonCircle
@@ -150,7 +150,7 @@
 
                             <slot
                                 name="btns-right"
-                                :editable="editable"
+                                :editable="useEditable"
                             ></slot>
 
                         </div>
@@ -171,7 +171,7 @@
 
                                 <slot
                                     name="btns-left"
-                                    :editable="editable"
+                                    :editable="useEditable"
                                 ></slot>
 
                                 <!-- 下載數據按鈕一律顯示, 無數據列時只下載表頭(提示改用tooltipDownloadExcelFileForHead) -->
@@ -196,7 +196,7 @@
 
                                 <slot
                                     name="btns-right"
-                                    :editable="editable"
+                                    :editable="useEditable"
                                 ></slot>
 
                             </div>
@@ -279,9 +279,9 @@ import isbol from 'wsemi/src/isbol.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
 import arr2dt from 'wsemi/src/arr2dt.mjs'
-import arrPullAt from 'wsemi/src/arrPullAt.mjs'
 import getltdtkeys from 'wsemi/src/getltdtkeys.mjs'
 import ltdtmapping from 'wsemi/src/ltdtmapping.mjs'
+import setOwnKey from 'wsemi/src/setOwnKey.mjs'
 import genID from 'wsemi/src/genID.mjs'
 import WButtonCircle from 'w-component-vue/src/components/WButtonCircle.vue'
 import WPopup from 'w-component-vue/src/components/WPopup.vue'
@@ -291,6 +291,45 @@ import domResize from 'w-component-vue/src/js/domResize.mjs'
 import parseSpace from 'w-component-vue/src/js/parseSpace.mjs'
 import convertColor from 'w-component-vue/src/js/convertColor.mjs'
 import WAggridVue from 'w-aggrid-vue/src/components/WAggridVue.vue'
+
+
+//OPT_CHECKS, opt內有對應屬性之鍵(language、editable、hideIds、fixIds、checkId)之有效條件, 不符者視為未給而採屬性之值
+const OPT_CHECKS = new Map([
+    ['language', (v) => v === 'en' || v === 'zh-tw' || v === 'zh-cn'],
+    ['defCellEditable', isbol],
+    ['kpHeadHide', isobj],
+    ['kpHeadFixLeft', isobj],
+    ['kpHeadCheckBox', isobj],
+])
+
+
+//getEffOpt, 取opt內有給之鍵: 值為undefined與null者視為未給, 有對應屬性之鍵另須為有效值
+function getEffOpt(opt) {
+    return Object.fromEntries(Object.entries(isobj(opt) ? opt : {}).filter(([k, v]) => {
+        if (v === undefined || v === null) {
+            return false
+        }
+        return !OPT_CHECKS.has(k) || OPT_CHECKS.get(k)(v)
+    }))
+}
+
+
+//getOwn, 取列物件之自有鍵之值, 列不為物件或無該鍵者為undefined; 欄名為字面鍵名(不解析「.」), 不得取到物件之內建成員(例如constructor), 與w-aggrid-vue一致
+function getOwn(row, key) {
+    return isobj(row) && Object.hasOwn(row, key) ? row[key] : undefined
+}
+
+
+//cloneRows, 逐列各自複製: 整個陣列一次cloneDeep者, 其中為同一物件之數列(或共用之內層物件)複製後仍為同一物件, 編輯其一會改動其他列
+function cloneRows(rows) {
+    return map(rows, (row) => cloneDeep(row))
+}
+
+
+//isUploadMode, 有效之上傳模式
+function isUploadMode(v) {
+    return v === 'replace' || v === 'append'
+}
 
 
 //getContentHeight, 元素內容區之高度(不含框線與內距), 為計算後樣式之小數值, 不用捨入為整數之offsetHeight; 元素不存在或不顯示('auto')者為0
@@ -313,6 +352,14 @@ function getContentHeight(ele) {
 
 
 /**
+ * 可增刪列、編輯與Excel上傳下載之表格元件
+ *
+ * 方法(以ref取得元件後呼叫，例如this.$refs.table.save())：
+ * save()：無輸入，回傳當前的name、description、rows與修改前的nameTemp、descriptionTemp、rowsTemp所構成的物件，無法儲存時回傳{ err }；為同步函數，不觸發事件
+ * uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字串，可選'replace'、'append'，有效時以其為準，未給或無效時取opt.optForUploadData.uploadMode
+ *
+ * opt之各鍵給undefined或null者視為未給；opt.language、opt.defCellEditable、opt.kpHeadHide、opt.kpHeadFixLeft、opt.kpHeadCheckBox有對應之屬性，給有效值(各kp物件含空物件)時複寫屬性，無效值視為未給而採屬性之值
+ *
  * @vue-prop {String} [language='en'] 輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，可被opt.language複寫，預設為'en'
  * @vue-prop {Boolean} [enableInfor=true] 輸入是否使用資訊區(資料名稱name與資料描述description)布林值，預設為true
  * @vue-prop {String} [name=''] 輸入資料名稱字串，name與description任一變更時，資訊區兩者皆重設為所給之值，未存之修改不保留，預設''
@@ -321,22 +368,22 @@ function getContentHeight(ele) {
  * @vue-prop {Boolean} [enableMenu=true] 輸入是否使用選單按鈕區布林值，預設為true
  * @vue-prop {Object} [menuPaddingStyle={v:3,h:3}] 輸入選單按鈕區內寬距離物件，可用鍵值為v、h、left、right、top、bottom，v代表同時設定top與bottom，h代表設定left與right，若有重複設定時後面鍵值會覆蓋前面，各鍵值為寬度數字，單位為px，預設{v:3,h:3}
  * @vue-prop {String} [menuBackgroundColor='transparent'] 輸入選單按鈕區背景顏色字串，預設'transparent'
- * @vue-prop {String|Array} [sortColIds=''] 輸入初始化時自動排序數據的欄位，為字串或陣列，若輸入陣列時則依照順序排序，故最末者代表最終排序。預設''
+ * @vue-prop {String|Array} [sortColIds=''] 輸入初始化時自動排序數據的欄位，為字串或陣列，若輸入陣列時則依照順序排序，故最末者代表最終排序，各欄名為字面鍵名(含「.」者不解析為巢狀路徑)。預設''
  * @vue-prop {String|Array} [hideIds=''] 輸入欲隱藏欄位字串或陣列，可被opt.kpHeadHide複寫，預設''
  * @vue-prop {String|Array} [fixIds=''] 輸入欲固定於左側欄位字串或陣列，可被opt.kpHeadFixLeft複寫，預設''
- * @vue-prop {String} [checkId=''] 輸入欲使用核選方塊欄位字串，可被opt.kpHeadCheckBox複寫，預設''
+ * @vue-prop {String} [checkId=''] 輸入欲使用核選方塊欄位字串，供勾選後刪除列，只在可編輯(見editable)時有作用，顯示模式須使用核選方塊者改給opt.kpHeadCheckBox，可被opt.kpHeadCheckBox複寫，預設''
  * @vue-prop {String|Array} [removeIdsWhenDownload=''] 輸入下載Excel檔案時欲移除的欄位字串或陣列，作用於下載數據與下載過濾後數據，移除後無任何欄位時觸發error事件且不產生檔案，預設''
  * @vue-prop {Function} [funGetLtdtHookWhenDownload=null] 輸入下載Excel檔案時針對ltdt數據階段的攔截處理函數，輸入為各列數據陣列(為副本，值已依useCellFormatWhenDownload格式化)，無數據列時輸入為空陣列，須同步回傳處理後之數據陣列(不支援Promise)且各列皆為非空物件，回傳空陣列時只輸出表頭列，回傳不合約定或函數拋錯時觸發error事件且不產生檔案，預設為null
  * @vue-prop {Function} [funGetMatHookWhenDownload=null] 輸入下載Excel檔案時針對mat數據階段的攔截處理函數，輸入為首列為表頭之二維陣列(已經funGetLtdtHookWhenDownload處理)，須同步回傳處理後之二維陣列(不支援Promise)且至少一列非空，無數據列且funGetLtdtHookWhenDownload未加入數據時只含表頭1列，回傳不合約定或函數拋錯時觸發error事件且不產生檔案，預設為null
  * @vue-prop {Boolean} [useHeadWhenDownload=false] 輸入下載Excel檔案時是否將欄位鍵值轉換成head布林值，此需提供opt.kpHead物件，若欲將下載之檔案填寫後上傳回來，須以opt.kpConvertKeysWhenUploadData將表頭名稱對回欄位鍵值，且opt.kpHead之名稱須非空且不重複，預設為false
  * @vue-prop {Boolean} [useCellFormatWhenDownload=true] 輸入下載Excel檔案時是否依opt.kpCellFormat格式化各欄值布林值，true時下載內容與畫面一致(有格式化函數之欄為格式化後字串)，false時下載原值，無opt.kpCellFormat時無作用，對應w-aggrid-vue之downloadData與downloadDisplayData之useFormat，預設為true
  * @vue-prop {Object} [kpColumnFormatWhenDownload={}] 輸入下載Excel檔案時各欄之儲存格格式物件，鍵為欄位key、值為Excel格式代碼字串(例如'@'為文字、'0.00'為2位小數)，套用於整欄(含表頭與其後尚無資料之儲存格)，作用於下載數據、下載過濾後數據與只有表頭之下載，未指定之欄為通用格式；下載之檔欲填寫後上傳時，文字欄給'@'可使輸入之'1-3'、'0780809014'維持原文字，不被Excel轉為日期或數值，對應w-aggrid-vue之downloadData與downloadDisplayData之kpColumnFormat，預設{}
- * @vue-prop {String} [fileNameWhenDownload='data.xlsx'] 輸入下載Excel檔案時儲存檔名稱字串，無副檔名時自動補'.xlsx'，預設'data.xlsx'
+ * @vue-prop {String} [fileNameWhenDownload='data.xlsx'] 輸入下載Excel檔案時儲存檔名稱字串，未以'.xlsx'結尾(不分大小寫)時自動補上，例如'a.b'存為'a.b.xlsx'，預設'data.xlsx'
  * @vue-prop {String} [sheetNameWhenDownload='data'] 輸入下載Excel檔案時sheet名稱字串，須符合Excel分頁名稱規則(至多31字且表情符號等計2字、不含[ ] : * ? / \、首尾非單引號、非History)，不符時改用'data'，預設'data'
- * @vue-prop {Boolean} [editable=false] 輸入是否可編輯布林值，可被opt.defCellEditable複寫，預設為false
- * @vue-prop {String} [textLabelDataName='Data name] 輸入數據名稱字串，預設'Data name'
+ * @vue-prop {Boolean} [editable=false] 輸入是否可編輯布林值，可被opt.defCellEditable複寫：實際可否編輯為opt.defCellEditable(為布林值時)，否則為editable，儲存格、選單按鈕(新增、刪除、上傳)、資訊區輸入框、checkId之核選方塊、opt.kpRowDrag之列拖曳與Delete鍵清除儲存格皆依此值，預設為false
+ * @vue-prop {String} [textLabelDataName='Data name:'] 輸入數據名稱字串，預設'Data name:'
  * @vue-prop {String} [textPlaceholderDataName='Please enter data name'] 輸入數據名稱placeholder字串，預設'Please enter data name'
- * @vue-prop {String} [textLabelDataDescription='Data description'] 輸入數據說明字串，預設'Data description'
+ * @vue-prop {String} [textLabelDataDescription='Data description:'] 輸入數據說明字串，預設'Data description:'
  * @vue-prop {String} [textPlaceholderDataDescription='Please enter data description'] 輸入數據說明placeholder字串，預設'Please enter data description'
  * @vue-prop {String} [tooltipAddRow='add new row'] 輸入新增數據按鈕tooltip字串，預設'add new row'
  * @vue-prop {String} [tooltipDeleteSelectedRows='delete selected rows'] 輸入刪除選擇數據按鈕tooltip字串，預設'delete selected rows'
@@ -358,19 +405,18 @@ function getContentHeight(ele) {
  * @vue-prop {String} [uploadModeTextForReplace='Replace'] 輸入取代上傳模式文字字串，預設'Replace'
  * @vue-prop {String} [uploadModeTextForAppend='Append'] 輸入插入於最後上傳模式文字字串，預設'Append'
  * @vue-prop {String} [labelContentForUpload=null] 輸入針對上傳模式之popup彈窗teleport至body內之內容div所給予之wtlp屬性值字串，供查找使用，預設null
- * @vue-event {Object} save 指調用組件的method，無輸入，會回傳當前的name、description、rows與修改前的nameTemp、descriptionTemp、rowsTemp所構成的物件，無法儲存時回傳{ err }
  * @vue-event {String} success 當新增數據、上傳數據、下載數據成功時觸發，回傳對應成功訊息字串
  * @vue-event {String} error 當新增數據、移除數據、上傳數據、下載數據失敗時觸發，回傳對應錯誤訊息字串；使用者於上傳選檔視窗取消時不觸發
  * @vue-slot {Object} infor 顯示模式下資訊區之渲染slot，slot props為{ infor }，infor為{ name, description }
- * @vue-slot {Object} btns-left 選單按鈕區最左側之插入slot，slot props為{ editable }
- * @vue-slot {Object} btns-right 選單按鈕區最右側之插入slot，slot props為{ editable }
+ * @vue-slot {Object} btns-left 選單按鈕區最左側之插入slot，slot props為{ editable }，editable為實際可否編輯
+ * @vue-slot {Object} btns-right 選單按鈕區最右側之插入slot，slot props為{ editable }，editable為實際可否編輯
  * @vue-slot {Object} cell-render 輸入cell之渲染slot，轉發至w-aggrid-vue，slot props為{ value, valueFormatted, key, row }，value為原值，valueFormatted為該欄有opt.kpCellFormat時之格式化值，否則為undefined
  * @vue-slot {Object} cell-tooltip 輸入cell之tooltip渲染slot，轉發至w-aggrid-vue，slot props為{ value, valueFormatted, key, row }，value為原值，valueFormatted為該欄有opt.kpCellFormat時之格式化值，否則為undefined，slot內容於掛載時取靜態HTML快照，不支援事件綁定、子組件狀態與響應式更新
  * @vue-slot {Object} head-render 輸入head之渲染slot，轉發至w-aggrid-vue，slot props為{ value, key }
  * @vue-slot {Object} head-tooltip 輸入head之tooltip渲染slot，轉發至w-aggrid-vue，slot props為{ value, key }，slot內容於掛載時取靜態HTML快照，不支援事件綁定、子組件狀態與響應式更新
  * @vue-prop {Object} [opt={}] 輸入w-aggrid-vue設定物件，預設{}
- * @vue-prop {Array} [opt.keys] 輸入資料各欄位keys，未給或為空陣列時取opt.rows全部列之欄位聯集(依首次出現之順序)
- * @vue-prop {Array} opt.rows 輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]。儲存格一律顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot
+ * @vue-prop {Array} [opt.keys] 輸入資料各欄位keys，為列物件之字面鍵名(含「.」者不解析為巢狀路徑)，與物件內建成員同名(例如'constructor')者同一般欄位，未給或為空陣列時取opt.rows全部列之欄位聯集：欄名為整數者依數值由小到大排在最前，其餘依首次出現之順序；要指定順序者給opt.keys
+ * @vue-prop {Array} opt.rows 輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]，載入時逐列各自複製，其後之編輯不影響所給之資料列，數列為同一物件者亦互不影響。儲存格一律顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot
  * @vue-prop {Object} [opt.kpHead={}] 輸入key對應head物件，預設各key值為本身key值
  * @vue-prop {String} [opt.defHeadAlignH='center'] 輸入head預設之左右對齊字串，預設為'center'
  * @vue-prop {Object} [opt.kpHeadAlignH={}] 輸入key對應head之左右對齊字串物件，預設各key值為defHeadAlignH
@@ -378,36 +424,36 @@ function getContentHeight(ele) {
  * @vue-prop {Object} [opt.kpHeadSort={}] 輸入key對應head之是否允許排序物件，預設各key值為defHeadSort
  * @vue-prop {Function|String} [opt.defHeadSortMethod=null] 輸入head預設之排序方式函數或字串，若需自行定義則給予函數，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null
  * @vue-prop {Object} [opt.kpHeadSortMethod={}] 輸入key對應head之排序方式函數或字串，若需自行定義則給予函數，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設各key值為defHeadSortMethod
- * @vue-prop {Object} [opt.kpHeadFixLeft={}] 輸入key對應head之是否固定於左側物件，預設各key值為false
+ * @vue-prop {Object} [opt.kpHeadFixLeft={}] 輸入key對應head之是否固定於左側物件，為物件(含空物件)時複寫組件fixIds，預設各key值為false
  * @vue-prop {Boolean} [opt.defHeadFilter=true] 輸入head預設之是否允許過濾布林值，預設為true
  * @vue-prop {Object} [opt.kpHeadFilter={}] 輸入key對應head之是否允許過濾物件，預設各key值為defHeadFilter
- * @vue-prop {String} [opt.defHeadFilterType='num'] 輸入head預設過濾器字串，可選'num'、'text'、'time'、'set'，預設為'num'
- * @vue-prop {Object} [opt.kpHeadFilterType={}] 輸入key對應head之過濾器物件，可使用'num'、'text'、'time'、'set'，預設各key值為'num'
+ * @vue-prop {String} [opt.defHeadFilterType='num'] 輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值於console提示並使用預設，預設為'num'
+ * @vue-prop {Object} [opt.kpHeadFilterType={}] 輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值於console提示並採用opt.defHeadFilterType，預設{}
  * @vue-prop {Boolean} [opt.defHeadDrag=true] 輸入head預設之是否允許拖曳布林值，預設為true
  * @vue-prop {Object} [opt.kpHeadDrag={}] 輸入key對應head之是否允許拖曳物件，預設各key值為defHeadDrag
- * @vue-prop {Object} [opt.kpHeadCheckBox={}] 輸入key對應head與key的各列是否使用核選方塊物件，預設各key值為false
+ * @vue-prop {Object} [opt.kpHeadCheckBox={}] 輸入key對應head與key的各列是否使用核選方塊物件，為物件(含空物件)時複寫組件checkId，編輯與顯示模式皆有作用，預設各key值為false
  * @vue-prop {Object} [opt.kpHeadFocusHighlight={}] 輸入key對應key的各列於獲得焦點時是否高亮顯示物件，預設各key值為true
- * @vue-prop {Object} [opt.kpHeadHide={}] 輸入key對應head是否隱藏物件，預設各key值為false
+ * @vue-prop {Object} [opt.kpHeadHide={}] 輸入key對應head是否隱藏物件，為物件(含空物件)時複寫組件hideIds，預設各key值為false；以w-aggrid-vue之showKeys方法改變顯示之欄後，隱藏之欄與opt.keys之內容皆未變者，其後之設定變更保留showKeys之結果
  * @vue-prop {Object} [opt.kpRowStyle={}] 輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，預設各key值為undefined
- * @vue-prop {Object} [opt.kpRowDrag={}] 輸入key對應col之是否能拖曳排序物件，預設各key值為false
+ * @vue-prop {Object} [opt.kpRowDrag={}] 輸入key對應col之是否能拖曳排序物件，只在可編輯(見editable)時有作用，拖曳後之列序為save回傳之列序，表頭過濾或排序生效時不可拖曳，預設各key值為false
  * @vue-prop {Function} [opt.genRowsPinnTop=null] 輸入產生置頂rows函數，輸入為表內全部數據，預設為null
  * @vue-prop {Function} [opt.genRowsPinnBottom=null] 輸入產生置底rows函數，輸入為表內全部數據，預設為null
  * @vue-prop {Object} [opt.kpColStyle={}] 輸入key對應col style之物件，可設定各key欄之col style，預設各key值為undefined
- * @vue-prop {Object} [opt.kpColSpan={}] 輸入key對應col span之物件，可設定各key欄之col span，預設各key值為undefined
- * @vue-prop {Number} [opt.defHeadMinWidth=null] 輸入cell預設最小寬度數字，預設為null
- * @vue-prop {Number} [opt.defHeadMaxWidth=null] 輸入cell預設最大寬度數字，預設為null
- * @vue-prop {Object} [opt.kpHeadWidth={}] 輸入key對應cell之寬度物件，預設各key值為undefined
+ * @vue-prop {Object} [opt.kpColSpan={}] 輸入key對應col span之物件，各key值為函數，簽名為(value, key, row, params)，回傳該儲存格合併之欄數，須為1以上之整數或其數字字串，其餘視為1(不合併)，預設各key值為undefined
+ * @vue-prop {Number} [opt.defHeadMinWidth=null] 輸入cell預設最小寬度數字，單位為px，為0以上之有限數值或其數字字串，其餘視為未給，預設為null
+ * @vue-prop {Number} [opt.defHeadMaxWidth=null] 輸入cell預設最大寬度數字，單位為px，為0以上之有限數值或其數字字串，其餘視為未給，預設為null
+ * @vue-prop {Object} [opt.kpHeadWidth={}] 輸入key對應cell之寬度物件，單位為px，各值為0以上之有限數值或其數字字串，其餘視為未給，預設各key值為undefined
  * @vue-prop {String} [opt.defCellAlignH='center'] 輸入cell預設之左右對齊字串，預設為'center'
  * @vue-prop {Object} [opt.kpCellAlignH={}] 輸入key對應cell之左右對齊字串物件，預設各key值為defCellAlignH
- * @vue-prop {Boolean} [opt.defCellEditable=false] 輸入cell預設之是否可編輯布林值，給予時複寫組件editable，預設為false
- * @vue-prop {Object} [opt.kpCellEditable={}] 輸入key對應cell之是否可編輯物件，預設各key值為defCellEditable
+ * @vue-prop {Boolean} [opt.defCellEditable=false] 輸入是否可編輯布林值，為布林值時複寫組件editable(所及之範圍見editable)，預設同組件editable
+ * @vue-prop {Object} [opt.kpCellEditable={}] 輸入key對應cell之是否可編輯物件，只控制各欄之儲存格而不影響選單等其他部分，各key值可為布林值，或簽名為(params)=>boolean之函數(params同ag-grid之EditableCallbackParams)逐列判斷，預設各key值為實際可否編輯(見editable)
  * @vue-prop {Object} [opt.kpCellFormat={}] 輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串(顯示為文字，不解析為HTML)，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串(欄位id除外，為自動產生之識別碼)，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined
  * @vue-prop {Object} [opt.kpConvertKeysWhenUploadData={}] 輸入上傳Excel檔案時將檔案表頭名稱轉為欄位key之對照物件，例如{ '製造商': 'make' }，於opt.optForUploadData.beforeUpload之前套用，轉換後與檔案既有表頭同名時依欄序後者覆蓋，預設{}
  * @vue-prop {Function} [opt.rowsChange=function(){}] 輸入rows change之觸發事件，預設為function(){}
  * @vue-prop {Function} [opt.rowClick=function(){}] 輸入row click之觸發事件，預設為function(){}
  * @vue-prop {Function} [opt.rowDbClick=function(){}] 輸入row double click之觸發事件，預設為function(){}
  * @vue-prop {Function} [opt.rowChange=function(){}] 輸入row change之觸發事件，預設為function(){}
- * @vue-prop {Function} [opt.rowChecked=function(){}] 輸入row checked之觸發事件，需使用kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，預設為function(){}
+ * @vue-prop {Function} [opt.rowChecked=function(){}] 輸入row checked之觸發事件，需使用checkId或kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，有勾選而換表時傳入空陣列，預設為function(){}
  * @vue-prop {Function} [opt.rowMouseEnter=function(){}] 輸入row mouseenter之觸發事件，預設為function(){}
  * @vue-prop {Function} [opt.rowMouseLeave=function(){}] 輸入row mouseleave之觸發事件，預設為function(){}
  * @vue-prop {Function} [opt.cellClick=function(){}] 輸入cell click之觸發事件，預設為function(){}
@@ -415,11 +461,20 @@ function getContentHeight(ele) {
  * @vue-prop {Function} [opt.cellChange=function(){}] 輸入cell change之觸發事件，預設為function(){}
  * @vue-prop {Function} [opt.cellMouseEnter=function(){}] 輸入cell mouseenter之觸發事件，預設為function(){}
  * @vue-prop {Function} [opt.cellMouseLeave=function(){}] 輸入cell mouseleave之觸發事件，預設為function(){}
- * @vue-prop {Function} [opt.filterChange=function(){}] 輸入filter change之觸發事件，於掛載時與表頭過濾變更時各觸發1次，傳入{ from, filterall, flts, isFilter }，isFilter為是否過濾中(組件據此顯示下載過濾後數據按鈕)，其餘鍵值見w-aggrid-vue之opt.filterChange，預設為function(){}
+ * @vue-prop {Function} [opt.rowDragEnter=function(){}] 輸入開始拖曳列之觸發事件，需使用kpRowDrag，傳入(ind, -1, row)，ind為被拖曳之列之列序，row為被拖曳之整列，預設為function(){}
+ * @vue-prop {Function} [opt.rowDragMove=function(){}] 輸入拖曳列移動時之觸發事件，傳入(indFrom, indTo, row)，indFrom為開始拖曳時之列序，indTo為當下之列序，預設為function(){}
+ * @vue-prop {Function} [opt.rowDragEnd=function(){}] 輸入於表格內放開被拖曳列之觸發事件，傳入(indFrom, indTo, row, rows)，rows為依opt.keys提取之新列序數據副本，就地修改不影響表格，預設為function(){}
+ * @vue-prop {Function} [opt.rowDragLeave=function(){}] 輸入被拖曳列離開表格之觸發事件，傳入同rowDragEnd，預設為function(){}
+ * @vue-prop {Function} [opt.rowDragChange=function(){}] 輸入拖曳排序寫回表格後之觸發事件，於rowDragEnd或rowDragLeave之後觸發，傳入同rowDragEnd，rows為寫回後之列序，被拖曳之列已不在表格者不觸發，預設為function(){}
+ * @vue-prop {Function} [opt.filterChange=function(){}] 輸入filter change之觸發事件，於掛載時與表頭過濾變更時各觸發1次，過濾中換成無欄位而不顯示之表時亦觸發1次，傳入{ from, filterall, flts, isFilter }，isFilter為是否過濾中(組件據此顯示下載過濾後數據按鈕)，其餘鍵值見w-aggrid-vue之opt.filterChange，預設為function(){}
  * @vue-prop {Boolean} [opt.autoFitColumn=false] 輸入當表格尺寸變更時自動調整欄寬布林值，預設false
- * @vue-prop {String} [opt.language='en'] 輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，預設同組件language
+ * @vue-prop {String} [opt.language='en'] 輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，有效時複寫組件language，預設同組件language
+ * @vue-prop {Object} [opt.localeText={}] 輸入覆寫表格文字之字典物件，鍵同ag-grid之locale鍵(例如'noRowsToShow'、'filterOoo'，另有'noRowsToShowFiltered')，值為字串(可為空字串)，未給之鍵採用language之內建文字；字串原樣使用，不代入ag-grid之${variable}佔位；非物件時於console提示並視為未給，值非字串之鍵略過並於console提示，預設{}
+ * @vue-prop {Boolean} [opt.showOverlayWhenFilteredEmpty=true] 輸入有數據列而過濾後無任何列可顯示時，是否顯示提示文字布林值，文字為localeText之'noRowsToShowFiltered'；數據本身為空時顯示者為'noRowsToShow'，不受此限；非布林值時於console提示並使用預設，預設為true
+ * @vue-prop {Boolean} [opt.logDetail=false] 輸入是否於console輸出表格診斷訊息(無效選項之提示、非預期之內部錯誤等)之細節布林值，預設只輸出固定詞彙、鍵名、值之形狀與錯誤類別，不含所給之值與錯誤訊息原文，須恰為true才輸出遮罩後之細節，預設為false
+ * @vue-prop {Function} [opt.funLog=null] 輸入表格診斷訊息之輸出函數，格式為(label, safe, detail)=>{}，label為固定詞彙之訊息，safe為安全摘要物件，detail為遮罩後之細節(有細節之訊息才有)；給予時表格之診斷訊息皆只交給它而不寫console(logDetail不作用)，不含本組件自行記錄之錯誤，預設為null
  * @vue-prop {Function} [opt.beforeAddRow=undefined] 輸入編輯模式新增數據前之修改新列事件，輸入newRow，須同步回傳newRow(不支援Promise)且為有內容之物件，回傳不合約定(例如忘記回傳)時不插入新列並觸發error事件(固定文字'invalid opt.beforeAddRow: must return an object')，函數拋錯時不插入新列並觸發error事件(errorMsgFromAddRow，原因記錄於console)，預設為undefined，newRow之各欄為空字串而id為自動產生之識別碼
- * @vue-prop {Object} [opt.optForUploadData={}] 輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}
+ * @vue-prop {Object} [opt.optForUploadData={}] 輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇；直接呼叫組件uploadData並給予有效之模式引數者，以引數為準)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}
  * @vue-prop {Function} [opt.modifyDataWhenSave=undefined] 輸入當儲存時修改儲存數據事件，輸入rows，須同步回傳rows陣列(不支援Promise)，回傳非陣列(例如忘記回傳)時save回傳{ err }且err為固定文字'invalid opt.modifyDataWhenSave: must return an array'，函數拋錯時save回傳{ err }且err為該錯誤，預設為undefined
  * @vue-prop {Boolean} [opt.checkNoDataWhenSave=false] 輸入當儲存時是否檢核無數據布林值，預設false
  * @vue-prop {Number} [cmpZIndex=3000] 輸入彈窗使用z-index數字，供嵌於高z-index彈窗內時提高層級，預設3000
@@ -775,11 +830,25 @@ export default {
 
             //uploadMode, 呼叫端於opt.optForUploadData.uploadMode預先指定之上傳模式, 僅接受'replace'與'append', 其餘視為未指定而由彈窗選擇
             let uploadMode = get(vo, 'opt.optForUploadData.uploadMode', '')
-            if (uploadMode !== 'replace' && uploadMode !== 'append') {
+            if (!isUploadMode(uploadMode)) {
                 uploadMode = ''
             }
 
             return uploadMode
+        },
+
+        useEditable: function() {
+            //console.log('computed useEditable')
+
+            let vo = this
+
+            //實際可否編輯: opt.defCellEditable為布林值者優先, 否則取editable; 儲存格、選單、資訊區、核選欄與列拖曳皆只依此值
+            let defCellEditable = get(vo, 'opt.defCellEditable')
+            if (isbol(defCellEditable)) {
+                return defCellEditable
+            }
+
+            return vo.editable === true
         },
 
         useKeys: function() {
@@ -813,7 +882,7 @@ export default {
             else {
                 kpHeads = {}
                 each(vo.useKeys, (k) => {
-                    kpHeads[k] = k
+                    setOwnKey(kpHeads, String(k), k)
                 })
             }
 
@@ -912,6 +981,17 @@ export default {
     },
     methods: {
 
+        getPanelSize: function(ele) {
+            // console.log('methods getPanelSize', ele)
+
+            //面板之比較用尺寸, 高度同domresize取內容區高度: 面板高度含內距與框線(box-sizing為border-box)者, 只改內距或框線時外框不變, 以外框比較即不重算
+            //內容區高度為0者以1計, 否則視為隱藏而不發出事件; 面板真為隱藏者由偵測器另以外框判定
+            return {
+                width: ele.offsetWidth,
+                height: Math.max(getContentHeight(ele), 1),
+            }
+        },
+
         domresize: function(msg) {
             // console.log('methods domresize', msg)
 
@@ -929,8 +1009,26 @@ export default {
 
             let vo = this
 
+            //表格隨之移除而不再發出事件, 原有勾選或過濾者以既有之回呼通知使用端; 本函數可能於render內執行, 故延後通知
+            let hasSelect = size(vo.rowsSelect) > 0
+            let isFilter = vo.isFilter
+            if (hasSelect || isFilter) {
+                vo.$nextTick(() => {
+                    if (vo._isDestroyed) {
+                        return
+                    }
+                    if (hasSelect && isfun(get(vo.opt, 'rowChecked'))) {
+                        vo.opt.rowChecked([])
+                    }
+                    if (isFilter && isfun(get(vo.opt, 'filterChange'))) {
+                        vo.opt.filterChange({ from: 'heads', filterall: '', flts: [], isFilter: false })
+                    }
+                })
+            }
+
             vo.tableHeight = 200
             vo.rowsSelect = []
+            vo.isFilter = false
             vo.useOpt = null
             vo.rowsTemp = []
             //不能清空nameTrans與descriptionTrans, 因default可能會被genOpt觸發, 而若是name與description變更在前, opt.rows變更在後, nameTrans與descriptionTrans被清空就無法顯示, 故得獨立出來分開處理
@@ -946,18 +1044,21 @@ export default {
 
             let vo = this
 
+            //opt, 未給與無效者皆已去除, 不得以vo.opt直接複寫
+            let opt = getEffOpt(vo.opt)
+
             //useOpt
             let useOpt = {
 
                 defCellAlignH: 'center',
 
-                ...vo.opt,
+                ...opt,
 
                 //由此組件複寫
                 language: vo.language,
                 rows,
                 keys: vo.useKeys,
-                defCellEditable: vo.editable,
+                defCellEditable: vo.useEditable,
                 kpHead: vo.useKpHead,
                 rowChecked: function(rs) {
                     // console.log('rowChecked rs', rs)
@@ -1011,22 +1112,27 @@ export default {
                 useOpt.kpHeadFixLeft = arr2dt(vo.fixIds, true)
             }
 
-            //checkId
-            if (vo.editable) {
+            //checkId, 核選欄供刪除列用, 故與刪除鈕同於可編輯時才有
+            if (vo.useEditable) {
                 if (isestr(vo.checkId)) {
                     useOpt.kpHeadCheckBox = arr2dt([vo.checkId], true)
                 }
             }
 
             //modify by opt
-            if (iseobj(vo.opt)) {
-                let optTemp = cloneDeep({ ...vo.opt, rows: null })
-                each(optTemp, (v, k) => {
-                    //rowChecked與filterChange亦不複寫, 前面之包裝函數會更新rowsSelect與isFilter後再呼叫呼叫端之回呼, 若被複寫則刪除鈕與下載過濾後數據鈕無法出現
-                    if (k !== 'keys' && k !== 'rows' && k !== 'kpHead' && k !== 'editable' && k !== 'rowChecked' && k !== 'filterChange') { //已於前面使用過就不複寫, 例如rows會被重排序一定不能被複寫回原數據
-                        useOpt[k] = v
+            if (iseobj(opt)) {
+                let optTemp = cloneDeep({ ...opt, rows: null })
+                each(Object.keys(optTemp), (k) => {
+                    //defCellEditable已計入useEditable; rowChecked與filterChange亦不複寫, 前面之包裝函數會更新rowsSelect與isFilter後再呼叫呼叫端之回呼, 若被複寫則刪除鈕與下載過濾後數據鈕無法出現
+                    if (k !== 'keys' && k !== 'rows' && k !== 'kpHead' && k !== 'editable' && k !== 'defCellEditable' && k !== 'rowChecked' && k !== 'filterChange') { //已於前面使用過就不複寫, 例如rows會被重排序一定不能被複寫回原數據
+                        setOwnKey(useOpt, k, optTemp[k])
                     }
                 })
+            }
+
+            //kpRowDrag, 列拖曳會改變列序, 不可編輯者不提供
+            if (!vo.useEditable) {
+                delete useOpt.kpRowDrag
             }
 
             return useOpt
@@ -1050,7 +1156,7 @@ export default {
                 //rows
                 //w-aggrid-vue組件內採取會自動更新外部opt.rows
                 //但這邊組件用於專案, 需用cloneDeep斷開與外面記憶體共用問題, 於組件內改變數據才不會影響外面, 另computed有偵測rows故外面改變內部可自動更新
-                rows = cloneDeep(get(vo, 'opt.rows'))
+                rows = cloneRows(get(vo, 'opt.rows'))
 
             }
             else {
@@ -1062,18 +1168,11 @@ export default {
             }
 
             //sortColIds
-            if (isestr(vo.sortColIds)) {
-                try {
-                    rows = sortBy(rows, vo.sortColIds)
-                }
-                catch (err) {
-                    console.log(err)
-                }
-            }
-            else if (isearr(vo.sortColIds)) {
-                each(vo.sortColIds, (id) => {
+            let sortColIds = isestr(vo.sortColIds) ? [vo.sortColIds] : vo.sortColIds
+            if (isearr(sortColIds)) {
+                each(sortColIds, (id) => {
                     try {
-                        rows = sortBy(rows, id)
+                        rows = sortBy(rows, isestr(id) ? (row) => getOwn(row, id) : id)
                     }
                     catch (err) {
                         console.log(err)
@@ -1086,6 +1185,9 @@ export default {
 
             //useOpt
             vo.useOpt = vo.genUseOpt(rows)
+
+            //rowsSelect, 重建後表格亦清空勾選, 惟其通知較晚, 期間之刪除會以前一張表之列序作用於新表, 故於此先清空
+            vo.rowsSelect = []
 
         },
 
@@ -1124,11 +1226,11 @@ export default {
 
                 }
 
-                //cloneDeep, 記憶體須脫勾
-                let rows = cloneDeep(vo.useOpt.rows)
-
-                //push
-                rows.push(cloneDeep(newRow)) //與呼叫端脫勾, beforeAddRow可能回傳呼叫端持有之物件
+                //rows, 既有各列已為本組件所有(載入與上傳時皆已複製), 只複製新列; 每次複製全部列者, 耗時隨列數增加
+                let rows = [
+                    ...vo.useOpt.rows,
+                    cloneDeep(newRow), //與呼叫端脫勾, beforeAddRow可能回傳呼叫端持有之物件
+                ]
 
                 //save
                 vo.useOpt.rows = rows //儲存新rows才有辦法觸發ag-grid展示變更
@@ -1166,7 +1268,6 @@ export default {
 
             //rows
             let rows = get(vo, 'useOpt.rows', [])
-            rows = cloneDeep(rows)
 
             //check
             if (size(rows) === 0) {
@@ -1181,8 +1282,9 @@ export default {
                 return
             }
 
-            //arrPullAt, 內部記憶體已脫勾
-            rows = arrPullAt(rows, inds)
+            //filter, 為新陣列而各列沿用, 不複製全部列, 理由同addRow
+            let sInds = new Set(inds)
+            rows = rows.filter((row, ind) => !sInds.has(ind))
 
             //save
             try {
@@ -1224,6 +1326,12 @@ export default {
                     return
                 }
 
+                //fileName, 未以.xlsx結尾者補上(例如'a.b'), 否則下載檔無法以Excel開啟; 未給有效檔名者由w-aggrid-vue取預設
+                let fileName = vo.fileNameWhenDownload
+                if (isestr(fileName) && !fileName.toLowerCase().endsWith('.xlsx')) {
+                    fileName = `${fileName}.xlsx`
+                }
+
                 //downloadData
                 fun({
                     funGetKeysHook: (keys) => {
@@ -1249,7 +1357,7 @@ export default {
                     useHead: vo.useHeadWhenDownload, //default: false
                     useFormat: vo.useCellFormatWhenDownload, //default: true, 依opt.kpCellFormat格式化使下載與畫面一致
                     kpColumnFormat: vo.kpColumnFormatWhenDownload, //default: {}, 各欄於Excel之儲存格格式, 文字欄給'@'者於Excel填寫時不被轉為日期或數值
-                    fileName: vo.fileNameWhenDownload, //default: 'data.xlsx'
+                    fileName, //default: 'data.xlsx'
                     sheetName: vo.sheetNameWhenDownload, //default: data
                 })
 
@@ -1299,8 +1407,8 @@ export default {
             }
             optForUploadData = { ...optForUploadData }
 
-            //uploadMode, 呼叫端有預先指定時使用之(此時不顯示模式選擇彈窗), 否則使用彈窗所選
-            optForUploadData.uploadMode = vo.uploadModePreset !== '' ? vo.uploadModePreset : uploadModeSelect
+            //uploadMode, 引數有效時以引數為準, 否則取呼叫端預先指定者, 皆無者原樣交由w-aggrid-vue處置
+            optForUploadData.uploadMode = isUploadMode(uploadModeSelect) || vo.uploadModePreset === '' ? uploadModeSelect : vo.uploadModePreset
 
             //beforeUpload, 包裝呼叫端之beforeUpload(未給予時使用預設之去除無效數據); 回傳值之檢查交由w-aggrid-vue: 無列或各列於表格欄位皆無值時以'no data'或'no matching keys'拒絕, 非陣列等不合約定時以'invalid beforeUpload return'拒絕, 皆於寫入表格前中止, 故取代與附加模式皆不變動表格數據
             let beforeUpload = get(optForUploadData, 'beforeUpload')
@@ -1310,7 +1418,7 @@ export default {
                     //calc eff rows, 各列於表格欄位(useKeys)之值皆為空者視為無效, 欄位與表格不符之列寫入後亦為空列故一併去除
                     return rows.filter((row) => {
                         return !every(vo.useKeys, (k) => {
-                            let v = get(row, k)
+                            let v = getOwn(row, k)
                             return v === '' || v === null || v === undefined
                         })
                     })
@@ -1335,7 +1443,7 @@ export default {
                     chkTable()
                     let rs = await beforeUpload(rows)
                     chkTable()
-                    return cloneDeep(rs) //與呼叫端脫勾
+                    return isarr(rs) ? cloneRows(rs) : rs //與呼叫端脫勾
                 }
                 catch (err) {
                     isErrInBefore = true
@@ -1347,6 +1455,11 @@ export default {
             //upload
             fun(optForUploadData)
                 .then(() => {
+
+                    //check, 組件已銷毀
+                    if (vo._isDestroyed) {
+                        return
+                    }
 
                     //emit
                     vo.$emit('success', vo.successMsgFromUploadData)

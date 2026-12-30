@@ -1,9 +1,12 @@
 //WTableEdit 自身之計算、事件與回傳(不起瀏覽器, 子元件為替身)
-//規格: src/components/WTableEdit.vue 之 JSDoc 與 sgud/rule/rulebook.md R03(回呼之回傳值)、R04(表格高度)
-//案名標[紅]者以 1.0.111 之 src 會紅, 標[對照]者改前改後皆綠
+//規格: src/components/WTableEdit.vue 之 JSDoc 與 sgud/rule/rulebook.md R01～R05、R07～R10
+//案名標[紅]者以修正前之 src 會紅(加入該案時之前一版), 標[對照]者改前改後皆綠
+import fs from 'fs'
+import path from 'path'
 import assert from 'assert/strict'
 import Vue from 'vue'
 import loadVue from './tools/loadVue.mjs'
+import { getSrcComponents } from './tools/srcDir.mjs'
 
 
 Vue.config.productionTip = false
@@ -541,6 +544,439 @@ describe('unit-tableEdit', function() {
             let { vm } = create({ enableMenu: false, enableInfor: false, opt: genOpt() })
             let menu = vm._render().children.find((n) => n.data && n.data.ref === 'menu')
             assert.equal(menu.data.style, 'padding-bottom:1px; margin-bottom:-1px;')
+        })
+
+        it('HT8[紅] 面板之尺寸偵測: 高度取內容區高度, 只改內距或框線亦視為改變; 寬度取 offsetWidth; 內容區高度為 0 者以 1 計而仍能被偵測', function() {
+            let { vm } = create({ opt: genOpt() })
+            let { value } = vm._render().data.directives.find((d) => d.name === 'domresize')
+            assert.equal(value.event, 'resize')
+            globalThis.getComputedStyle = (ele) => ele.cs
+            for (let sizing of ['border-box', 'content-box']) {
+                let size = (h, box) => value.getSize({ offsetWidth: 700, offsetHeight: 400, cs: cssOf(h, box, sizing) })
+                assert.deepEqual(size(400, {}), { width: 700, height: 400 }, sizing)
+                assert.deepEqual(size(400, { paddingTop: '30px' }), { width: 700, height: 370 }, sizing)
+                assert.deepEqual(size(400, { borderBottomWidth: '2px', paddingTop: '7.5px' }), { width: 700, height: 390.5 }, sizing)
+                assert.deepEqual(size(60, { paddingTop: '30px', paddingBottom: '30px' }), { width: 700, height: 1 }, sizing)
+            }
+        })
+
+    })
+
+    describe('opt 與同名屬性之取捨(R01: 有效值複寫屬性; undefined、null 與無效值視為未給)', function() {
+        const KEYS = ['language', 'defCellEditable', 'kpHeadHide', 'kpHeadFixLeft', 'kpHeadCheckBox']
+        const PROPS = { language: 'zh-tw', hideIds: 'a', fixIds: ['a'], checkId: 'b' }
+        const BY_PROPS = ['zh-tw', true, { a: true }, { a: true }, { b: true }]
+        let pick = (opt, props = PROPS) => {
+            let { vm } = create({ ...props, opt: genOpt(opt) })
+            return KEYS.map((k) => vm.useOpt[k])
+        }
+
+        it('OP1[紅] 五個有對應屬性之鍵: 有效值(含空物件)採 opt, undefined、null 與無效值採屬性', function() {
+            assert.deepEqual(pick({}), BY_PROPS)
+            let valids = [['en', 'zh-cn'], [false, true], [{}, { b: true }], [{}, { b: true }], [{}, { a: true }]]
+            let invalids = [['', 'xx', 'EN', 5, {}], ['true', 1, 0, {}], ['b', 5, true, ['b'], []], ['b', 5, true, ['b'], []], ['a', 5, true, ['a'], []]]
+            KEYS.forEach((k, i) => {
+                for (let v of valids[i]) {
+                    let ans = BY_PROPS.slice()
+                    ans[i] = v
+                    //defCellEditable 為 false 時為顯示模式, checkId 不作用
+                    if (k === 'defCellEditable' && v === false) {
+                        ans[4] = undefined
+                    }
+                    assert.deepEqual(pick({ [k]: v }), ans, `${k}=${JSON.stringify(v)}`)
+                }
+                for (let v of [undefined, null, ...invalids[i]]) {
+                    assert.deepEqual(pick({ [k]: v }), BY_PROPS, `${k}=${JSON.stringify(v)}`)
+                }
+            })
+        })
+
+        it('OP2[紅] 未給對應屬性而 opt 之值無效時, 交給表格者為未給', function() {
+            let r = pick({ language: 'xx', defCellEditable: 'x', kpHeadHide: 'a', kpHeadFixLeft: 5, kpHeadCheckBox: [] }, {})
+            assert.deepEqual(r, ['en', true, undefined, undefined, undefined])
+        })
+
+        it('OP3[紅] 其餘鍵之 undefined 與 null 視為未給而採預設; false、0、空字串為所給之值', function() {
+            for (let v of [undefined, null]) {
+                let { vm } = create({ opt: genOpt({ defCellAlignH: v, autoFitColumn: v }) })
+                assert.deepEqual([vm.useOpt.defCellAlignH, 'autoFitColumn' in vm.useOpt], ['center', false], String(v))
+            }
+            let { vm } = create({ opt: genOpt({ defHeadSort: false, defHeadMinWidth: 0, kpHeadWidth: {}, defCellAlignH: 'left' }) })
+            assert.deepEqual([vm.useOpt.defHeadSort, vm.useOpt.defHeadMinWidth, vm.useOpt.kpHeadWidth, vm.useOpt.defCellAlignH], [false, 0, {}, 'left'])
+        })
+
+        it('OP4[對照] 已整理或包裝之鍵不被 opt 蓋回: rows 為排序後之副本, keys 與 kpHead 已補預設, 回呼為包裝函數', function() {
+            let n = 0
+            let opt = { rows: [{ a: 2 }, { a: 1 }], keys: [], kpHead: 'x', rowChecked: () => n++, filterChange: () => n++ }
+            let { vm } = create({ sortColIds: 'a', opt })
+            assert.deepEqual([vm.useOpt.rows, vm.useOpt.keys, vm.useOpt.kpHead], [[{ a: 1 }, { a: 2 }], ['a'], { a: 'a' }])
+            vm.useOpt.rowChecked([{ rowInd: 1 }])
+            vm.useOpt.filterChange({ isFilter: true })
+            assert.deepEqual([vm.rowsSelect, vm.isFilter, n], [[{ rowInd: 1 }], true, 2])
+        })
+
+    })
+
+    describe('實際可否編輯(R07: opt.defCellEditable 為布林值者優先, 否則取 editable)', function() {
+
+        //walk, 走訪 render 之節點(含子元件之內容)
+        let walk = (n, f) => {
+            f(n)
+            let cs = [...(n.children || []), ...((n.componentOptions && n.componentOptions.children) || [])]
+            cs.forEach((c) => walk(c, f))
+        }
+
+        //stateOf, 各部分是否為編輯: 儲存格、新增列鈕、名稱與說明之輸入框數、核選欄、列拖曳
+        let stateOf = (vm) => {
+            let add = 0
+            let inputs = 0
+            walk(vm._render(), (n) => {
+                let { tooltip, placeholder } = (n.data && n.data.attrs) || {}
+                add += tooltip === 'add new row' ? 1 : 0
+                inputs += placeholder ? 1 : 0
+            })
+            let { defCellEditable, kpHeadCheckBox, kpRowDrag } = vm.useOpt
+            return [defCellEditable, add, inputs, kpHeadCheckBox, kpRowDrag]
+        }
+        const ON = [true, 1, 2, { a: true }, { b: true }]
+        const OFF = [false, 0, 0, undefined, undefined]
+
+        it('EM1[紅] editable 與 opt.defCellEditable 之各種組合(未給、true、false、無效值): 儲存格、選單、輸入框、核選欄與列拖曳一致', function() {
+            let silent = Vue.config.silent
+            Vue.config.silent = true //無效值之屬性型別警告
+            try {
+                for (let editable of [undefined, true, false, 'yes']) {
+                    for (let def of [undefined, true, false, 'yes', null]) {
+                        let { vm } = create({ editable, checkId: 'a', opt: genOpt({ defCellEditable: def, kpRowDrag: { b: true } }) })
+                        let ans = def === true || (def !== false && editable === true)
+                        assert.deepEqual(stateOf(vm), ans ? ON : OFF, `editable=${editable}, defCellEditable=${def}`)
+                    }
+                }
+            }
+            finally {
+                Vue.config.silent = silent
+            }
+        })
+
+        it('EM2[紅] 執行期只改 opt.defCellEditable 時切換模式, 並保留未存之數據', function() {
+            let { vm } = create({ editable: false, checkId: 'a', opt: genOpt({ kpRowDrag: { b: true } }) })
+            vm.useOpt.rows[0].b = 'edited'
+            for (let [def, ans] of [[true, ON], [false, OFF], [undefined, OFF]]) {
+                vm.opt = genOpt({ defCellEditable: def, kpRowDrag: { b: true } })
+                vm._render()
+                assert.deepEqual(stateOf(vm), ans, String(def))
+                assert.equal(vm.useOpt.rows[0].b, 'edited', String(def))
+            }
+        })
+
+        it('EM3[對照] 顯示模式: checkId 不作用, 給 opt.kpHeadCheckBox 者仍有核選欄; opt.kpCellEditable 原樣交給表格', function() {
+            let { vm } = create({ editable: false, checkId: 'a', opt: genOpt({ kpHeadCheckBox: { b: true }, kpCellEditable: { a: true } }) })
+            assert.deepEqual([vm.useOpt.kpHeadCheckBox, vm.useOpt.kpCellEditable, vm.useOpt.defCellEditable], [{ b: true }, { a: true }, false])
+        })
+
+        it('EM4[紅] 選單兩側之 slot(btns-left、btns-right)於編輯與顯示模式皆收到實際可否編輯', function() {
+            for (let [editable, def, ans] of [[false, true, true], [true, false, false], [true, undefined, true], [false, undefined, false]]) {
+                let { vm } = create({ editable, opt: genOpt({ defCellEditable: def }) })
+                let got = []
+                vm.$scopedSlots = {
+                    'btns-left': (p) => got.push(['left', p.editable]) && null,
+                    'btns-right': (p) => got.push(['right', p.editable]) && null,
+                }
+                vm._render()
+                assert.deepEqual(got, [['left', ans], ['right', ans]], `editable=${editable}, defCellEditable=${def}`)
+            }
+        })
+
+    })
+
+    describe('換表(R02: 前一張表之勾選與過濾狀態不得留到新表)', function() {
+
+        //mk, 已勾選第 1 列且過濾中之表; cb 為使用端回呼之紀錄
+        let mk = (o = {}) => {
+            let cb = []
+            let fs = { rowChecked: (rs) => cb.push(['rowChecked', rs]), filterChange: (m) => cb.push(['filterChange', m]) }
+            let { vm } = create({ checkId: 'a', opt: genOpt({ ...fs, ...o }) })
+            vm.useOpt.rowChecked([{ rowInd: 0 }])
+            vm.useOpt.filterChange({ from: 'heads', isFilter: true })
+            cb.length = 0
+            return { vm, cb, fs }
+        }
+        let MSGS = [['rowChecked', []], ['filterChange', { from: 'heads', filterall: '', flts: [], isFilter: false }]]
+
+        it('TB1[紅] 重建表格(換數據, 或改 hideIds 等而重新載入數據)時清空勾選, 其後之刪除不作用於重建後之表; 過濾狀態由表格通知, 不自行改變', function() {
+            for (let [f, rows] of [
+                [(vm) => {
+                    vm.opt = genOpt({ rows: [{ a: 7, b: 'B' }] })
+                }, [{ a: 7, b: 'B' }]],
+                [(vm) => {
+                    vm.hideIds = 'b'
+                }, [{ a: 1, b: 'x' }, { a: 2, b: 'y' }]],
+            ]) {
+                let { vm } = mk()
+                f(vm)
+                vm._render()
+                vm.removeRows()
+                assert.deepEqual([vm.rowsSelect, vm.save().rows, vm.isFilter], [[], rows, true])
+            }
+        })
+
+        it('TB2[對照] 數據未換而只改 opt 之其他設定時, 勾選與過濾狀態不變', function() {
+            for (let o of [{ kpHead: { a: 'A', b: 'B' } }, { defCellEditable: true }, { kpHeadHide: { b: true } }]) {
+                let { vm, cb, fs } = mk()
+                vm.opt = genOpt({ ...fs, ...o })
+                vm._render()
+                assert.deepEqual([vm.rowsSelect, vm.isFilter, cb], [[{ rowInd: 0 }], true, []], JSON.stringify(o))
+            }
+        })
+
+        it('TB3[紅] 換成無欄位而不顯示之表時, 勾選與過濾狀態皆清除, 並以既有之回呼各通知一次', async function() {
+            let { vm, cb, fs } = mk()
+            vm.opt = { rows: [], ...fs }
+            vm._render()
+            assert.deepEqual([vm.useOpt, vm.rowsSelect, vm.isFilter], [null, [], false])
+            await vm.$nextTick()
+            assert.deepEqual(cb, MSGS)
+            vm.opt = { rows: [], kpHead: {}, ...fs }
+            vm._render()
+            vm.addRow()
+            await vm.$nextTick()
+            assert.deepEqual(cb, MSGS, '原已清除者不再通知')
+        })
+
+        it('TB4[紅] 通知只及於有改變者; 未給回呼或通知前已銷毀者不通知', async function() {
+            for (let [name, prep, ans] of [
+                ['只有勾選', (vm) => vm.useOpt.filterChange({ isFilter: false }), [MSGS[0]]],
+                ['只有過濾', (vm) => vm.useOpt.rowChecked([]), [MSGS[1]]],
+            ]) {
+                let { vm, cb, fs } = mk()
+                prep(vm)
+                cb.length = 0
+                vm.opt = { rows: [], ...fs }
+                vm._render()
+                await vm.$nextTick()
+                assert.deepEqual(cb, ans, name)
+            }
+            let t = mk()
+            t.vm.opt = { rows: [] }
+            t.vm._render()
+            await t.vm.$nextTick()
+            assert.deepEqual([t.cb, t.vm.isFilter], [[], false], '未給回呼')
+            let d = mk()
+            d.vm.opt = { rows: [], ...d.fs }
+            d.vm._render()
+            d.vm.$destroy()
+            await d.vm.$nextTick()
+            assert.deepEqual(d.cb, [], '已銷毀')
+        })
+
+    })
+
+    describe('只認列物件與對照表之自有鍵(R08)', function() {
+        const NAMES = ['constructor', 'toString', '__proto__']
+        let row = (...kvs) => Object.fromEntries(kvs)
+        let has = (o, k) => Object.hasOwn(o, k)
+
+        it('OW1[紅] 上傳: 欄位與物件內建成員同名時, 該欄無值之列仍視為無效而去除', async function() {
+            for (let k of ['a', ...NAMES]) {
+                let { vm } = create({ opt: { keys: [k], rows: [row([k, 'x'])] } })
+                let rs = null
+                vm.$refs = {
+                    cmp: {
+                        uploadData: async (o) => {
+                            rs = await o.beforeUpload([row(['z', 1]), row([k, 'up']), row([k, '']), row([k, null]), row([k, 0])])
+                        }
+                    }
+                }
+                vm.uploadData('replace')
+                await new Promise((resolve) => setTimeout(resolve, 5))
+                assert.deepEqual(rs.map((r) => has(r, k) && r[k]), ['up', 0], k)
+            }
+        })
+
+        it('OW2[紅] sortColIds: 欄位與物件內建成員同名時, 無該欄之列視為空值而排於最末; 字串與陣列皆同', function() {
+            for (let k of ['a', ...NAMES]) {
+                let rows = [row(['i', 1], [k, 'z']), row(['i', 2]), row(['i', 3], [k, 'b'])]
+                for (let sortColIds of [k, [k], ['i', k]]) {
+                    let { vm } = create({ sortColIds, opt: { keys: ['i', k], rows } })
+                    assert.deepEqual(vm.useOpt.rows.map((r) => r.i), [3, 1, 2], JSON.stringify(sortColIds))
+                }
+            }
+        })
+
+        it('OW3[紅] sortColIds: 欄名為字面鍵名, 含「.」者不解析為巢狀路徑', function() {
+            let { vm } = create({ sortColIds: 'a.b', opt: { keys: ['i', 'a.b'], rows: [{ 'i': 1, 'a.b': 2, 'a': { b: 1 } }, { 'i': 2, 'a.b': 1, 'a': { b: 2 } }, { i: 3, a: { b: 0 } }] } })
+            assert.deepEqual(vm.useOpt.rows.map((r) => r.i), [2, 1, 3])
+        })
+
+        it('OW4[紅] 未給 opt.kpHead 時, 各欄(含與物件內建成員同名者)之表頭皆為欄名', function() {
+            let { vm } = create({ opt: { rows: [row(...NAMES.map((k) => [k, 1]), ['a', 2])] } })
+            assert.deepEqual(vm.useOpt.keys, [...NAMES, 'a'])
+            assert.deepEqual(Object.entries(vm.useOpt.kpHead), [...NAMES, 'a'].map((k) => [k, k]))
+        })
+
+        it('OW5[對照] 新增列與存檔: 與物件內建成員同名之欄位如同一般欄位', function() {
+            let { vm } = create({ opt: { keys: NAMES, rows: [row(['constructor', 'c'], ['__proto__', 'p']), {}] } })
+            vm.addRow()
+            assert.deepEqual(vm.save().rows.map((r) => Object.entries(r)), [
+                [['constructor', 'c'], ['toString', ''], ['__proto__', 'p']],
+                NAMES.map((k) => [k, '']),
+                NAMES.map((k) => [k, '']),
+            ])
+        })
+
+    })
+
+    describe('列之複製(R09)', function() {
+
+        it('CP1[紅] 載入: opt.rows 中為同一物件之數列, 或共用同一內層物件之數列, 編輯其一不影響其他列', function() {
+            let inner = { q: 1 }
+            let one = { a: 1, b: inner }
+            let { vm } = create({ opt: { keys: ['a', 'b'], rows: [one, one, { a: 3, b: inner }] } })
+            vm.useOpt.rows[0].a = 9
+            vm.useOpt.rows[0].b.q = 8
+            assert.deepEqual(vm.save().rows, [{ a: 9, b: { q: 8 } }, { a: 1, b: { q: 1 } }, { a: 3, b: { q: 1 } }])
+            assert.deepEqual([vm.save().rowsTemp, one], [[{ a: 1, b: { q: 1 } }, { a: 1, b: { q: 1 } }, { a: 3, b: { q: 1 } }], { a: 1, b: { q: 1 } }])
+        })
+
+        it('CP2[紅] 上傳: beforeUpload 回傳之陣列內為同一物件之數列各自獨立; 回傳非陣列者原樣交由表格檢查', async function() {
+            let one = { a: 1, b: { q: 1 } }
+            for (let [ret, check] of [
+                [[one, one], (rs) => rs[0] !== rs[1] && rs[0].b !== rs[1].b && rs[0] !== one && rs[1] !== one],
+                ['abc', (rs) => rs === 'abc'],
+                [undefined, (rs) => rs === undefined],
+            ]) {
+                let { vm } = create({ opt: genOpt({ optForUploadData: { beforeUpload: () => ret } }) })
+                let rs = null
+                vm.$refs = {
+                    cmp: {
+                        uploadData: async (o) => {
+                            rs = await o.beforeUpload([{ a: 1 }])
+                        }
+                    }
+                }
+                vm.uploadData('replace')
+                await new Promise((resolve) => setTimeout(resolve, 5))
+                assert.ok(check(rs), JSON.stringify(ret))
+            }
+        })
+
+        it('AR5[紅] 新增列只複製新列: 既有各列沿用原物件, 數據列為新陣列', function() {
+            let { vm } = create({ opt: genOpt() })
+            let before = vm.useOpt.rows
+            let rs = before.slice()
+            vm.addRow()
+            assert.notEqual(vm.useOpt.rows, before)
+            assert.deepEqual([vm.useOpt.rows.length, vm.useOpt.rows[0] === rs[0], vm.useOpt.rows[1] === rs[1], before.length], [3, true, true, 2])
+        })
+
+        it('RM1[紅] 刪除列只移除勾選者: 其餘各列依原次序沿用原物件, 數據列為新陣列; 無勾選或無數據時不變', function() {
+            let { vm } = create({ opt: { keys: ['a'], rows: [{ a: 0 }, { a: 1 }, { a: 2 }, { a: 3 }] } })
+            let before = vm.useOpt.rows
+            let rs = before.slice()
+            vm.removeRows()
+            assert.equal(vm.useOpt.rows, before)
+            vm.rowsSelect = [{ rowInd: 2 }, { rowInd: 0 }]
+            vm.removeRows()
+            assert.deepEqual([vm.useOpt.rows.length, vm.useOpt.rows[0] === rs[1], vm.useOpt.rows[1] === rs[3], vm.rowsSelect, before.length], [2, true, true, [], 4])
+            vm.rowsSelect = [{ rowInd: 0 }, { rowInd: 1 }]
+            vm.removeRows()
+            assert.deepEqual(vm.useOpt.rows, [])
+        })
+
+    })
+
+    describe('上傳模式與銷毀後之處置', function() {
+
+        it('UP8[紅] uploadData 之引數有效時以引數為準, 未給或無效時取 opt.optForUploadData.uploadMode, 其亦未給或無效時原樣交由表格', async function() {
+            for (let preset of [undefined, 'replace', 'append', 'xx']) {
+                for (let arg of [undefined, 'replace', 'append', 'xx']) {
+                    let isMode = (v) => v === 'replace' || v === 'append'
+                    let optForUploadData = { uploadMode: preset }
+                    let { vm } = create({ opt: genOpt({ optForUploadData }) })
+                    let got = []
+                    vm.$refs = {
+                        cmp: {
+                            uploadData: async (o) => {
+                                got.push(o.uploadMode)
+                            }
+                        }
+                    }
+                    vm.uploadData(arg)
+                    let ans = isMode(arg) ? arg : (isMode(preset) ? preset : arg)
+                    assert.deepEqual([got, optForUploadData.uploadMode], [[ans], preset], `preset=${preset}, arg=${arg}`)
+                }
+            }
+        })
+
+        it('UP9[紅] 上傳結束時元件已銷毀者, 成功與失敗皆不改狀態、不發事件、不輸出訊息', async function() {
+            let logs = []
+            let log = console.log
+            console.log = (...a) => logs.push(a)
+            try {
+                for (let end of [() => undefined, () => Promise.reject(new Error('x')), () => Promise.reject({ msg: 'no data' })]) {
+                    let { vm } = create({ opt: genOpt() })
+                    let calls = []
+                    vm.rowsSelect = [{ rowInd: 0 }]
+                    vm.$refs = {
+                        cmp: {
+                            uploadData: async () => {
+                                vm.$destroy()
+                                vm.$emit = (...a) => calls.push(a) //銷毀後監聽者已移除, 改以替身計次
+                                return end()
+                            }
+                        }
+                    }
+                    vm.uploadData('replace')
+                    await new Promise((resolve) => setTimeout(resolve, 5))
+                    assert.deepEqual([vm._isDestroyed, vm.rowsSelect, calls], [true, [{ rowInd: 0 }], []])
+                }
+            }
+            finally {
+                console.log = log
+            }
+            assert.deepEqual(logs, [])
+        })
+
+        it('UP10[對照] 上傳成功後清空勾選並觸發 success 事件', async function() {
+            let { vm, ev } = create({ opt: genOpt() })
+            vm.rowsSelect = [{ rowInd: 0 }]
+            vm.$refs = { cmp: { uploadData: async () => {} } }
+            vm.uploadData('replace')
+            await new Promise((resolve) => setTimeout(resolve, 5))
+            assert.deepEqual([vm.rowsSelect, ev], [[], [['success', 'upload data successfully']]])
+        })
+
+    })
+
+    describe('下載檔名(fileNameWhenDownload 之 JSDoc: 未以 .xlsx 結尾者補上)', function() {
+
+        it('DL2[紅] 未以 .xlsx 結尾(不分大小寫)者補 .xlsx, 兩種下載皆同; 空字串與非字串原樣交由表格', function() {
+            for (let [name, ans] of [['a', 'a.xlsx'], ['a.b', 'a.b.xlsx'], ['2026.12', '2026.12.xlsx'], ['a.', 'a..xlsx'], ['a.xls', 'a.xls.xlsx'], ['axlsx', 'axlsx.xlsx'], ['a.xlsx', 'a.xlsx'], ['A.XLSX', 'A.XLSX'], ['a.xlsx.b', 'a.xlsx.b.xlsx'], ['', ''], [null, null], [undefined, 'data.xlsx']]) {
+                let { vm } = create({ fileNameWhenDownload: name, opt: genOpt() })
+                let got = []
+                vm.$refs = { cmp: { downloadData: (o) => got.push(o.fileName), downloadDisplayData: (o) => got.push(o.fileName) } }
+                vm.downloadData('raw')
+                vm.downloadData('display')
+                assert.deepEqual(got, [ans, ans], String(name))
+            }
+        })
+
+    })
+
+    describe('說明文件與程式相符', function() {
+
+        it('DC1[紅] JSDoc 所載各字串屬性之預設值(方括號內與「預設」之後)皆同程式', function() {
+            let src = fs.readFileSync(path.join(getSrcComponents(), 'WTableEdit.vue'), 'utf8')
+            let { props } = Cmp.options
+            let n = 0
+            for (let [, name, def, desc] of src.matchAll(/@vue-prop \{String(?:\|Array)?\} \[(\w+)=([^\]]*)\] (.*)/g)) {
+                let ans = typeof props[name].default === 'string' ? `'${props[name].default}'` : String(props[name].default)
+                let tail = desc.slice(desc.lastIndexOf('預設') + 2).replace(/^為/, '').trim()
+                assert.deepEqual([def, tail], [ans, ans], name)
+                n++
+            }
+            let all = Object.values(props).filter((p) => [].concat(p.type).includes(String)).length
+            assert.equal(n, all, '各字串屬性皆有說明')
         })
 
     })

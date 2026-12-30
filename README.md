@@ -15,7 +15,7 @@ A table component for vue(vue2).
 
 ## 何時用 / 不適用
 
-- 適用:要現成的資料編輯畫面(`WTableEdit`):資料名稱與說明欄、表格、新增列、刪除勾選列(核選欄以 `checkId` 指定)、Excel 下載與上傳按鈕
+- 適用:要現成的資料編輯畫面(`WTableEdit`):資料名稱與說明欄、表格、新增列、刪除勾選列(核選欄以 `checkId` 指定,只在可編輯時顯示;顯示模式要核選欄者給 `opt.kpHeadCheckBox`)、Excel 下載與上傳按鈕
 - 適用:`editable` 切換唯讀與編輯,`opt` 沿用 w-aggrid-vue 的設定;`language`(en、zh-tw、zh-cn)作用於表格內建文字,本元件之欄位標籤與按鈕提示另以文字 prop 指定(預設英文)
 - 不適用:只要表格本體、按鈕與版面自己做者,請用 w-aggrid-vue
 - 不適用:只要把 JSON 以巢狀表格展示者,請用 w-jsonview-table
@@ -26,7 +26,7 @@ A table component for vue(vue2).
 
 | 名稱 | 參數 | 說明 |
 | --- | --- | --- |
-| WTableEdit | [language], [enableInfor], [name], [description], [inforPaddingStyle], [enableMenu], [menuPaddingStyle], [menuBackgroundColor], [sortColIds], [hideIds], [fixIds], [checkId], [removeIdsWhenDownload], [funGetLtdtHookWhenDownload], [funGetMatHookWhenDownload], [useHeadWhenDownload], [useCellFormatWhenDownload], [kpColumnFormatWhenDownload], [fileNameWhenDownload], [sheetNameWhenDownload], [editable], [textLabelDataName], [textPlaceholderDataName], [textLabelDataDescription], [textPlaceholderDataDescription], [tooltipAddRow], [tooltipDeleteSelectedRows], [tooltipDownloadExcelFile], [tooltipDownloadExcelFileForDisplay], [tooltipDownloadExcelFileForHead], [tooltipUploadExcelFile], [successMsgFromAddRow], [errorMsgFromAddRow], [errorMsgFromRemoveRow], [successMsgFromUploadData], [errorMsgFromUploadData], [errorMsgFromUploadEmptyData], [successMsgFromDownloadData], [errorMsgFromDownloadData], [errorMsgFromNoName], [errorMsgFromNoData], [uploadModeTitle], [uploadModeTextForReplace], [uploadModeTextForAppend], [labelContentForUpload], [opt], [opt.keys], opt.rows, [opt.kpHead], [opt.defHeadAlignH], [opt.kpHeadAlignH], [opt.defHeadSort], [opt.kpHeadSort], [opt.defHeadSortMethod], [opt.kpHeadSortMethod], [opt.kpHeadFixLeft], [opt.defHeadFilter], [opt.kpHeadFilter], [opt.defHeadFilterType], [opt.kpHeadFilterType], [opt.defHeadDrag], [opt.kpHeadDrag], [opt.kpHeadCheckBox], [opt.kpHeadFocusHighlight], [opt.kpHeadHide], [opt.kpRowStyle], [opt.kpRowDrag], [opt.genRowsPinnTop], [opt.genRowsPinnBottom], [opt.kpColStyle], [opt.kpColSpan], [opt.defHeadMinWidth], [opt.defHeadMaxWidth], [opt.kpHeadWidth], [opt.defCellAlignH], [opt.kpCellAlignH], [opt.defCellEditable], [opt.kpCellEditable], [opt.kpCellFormat], [opt.kpConvertKeysWhenUploadData], [opt.rowsChange], [opt.rowClick], [opt.rowDbClick], [opt.rowChange], [opt.rowChecked], [opt.rowMouseEnter], [opt.rowMouseLeave], [opt.cellClick], [opt.cellDbClick], [opt.cellChange], [opt.cellMouseEnter], [opt.cellMouseLeave], [opt.filterChange], [opt.autoFitColumn], [opt.language], [opt.beforeAddRow], [opt.optForUploadData], [opt.modifyDataWhenSave], [opt.checkNoDataWhenSave], [cmpZIndex] | 事件:save、success、error |
+| WTableEdit | [language], [enableInfor], [name], [description], [inforPaddingStyle], [enableMenu], [menuPaddingStyle], [menuBackgroundColor], [sortColIds], [hideIds], [fixIds], [checkId], [removeIdsWhenDownload], [funGetLtdtHookWhenDownload], [funGetMatHookWhenDownload], [useHeadWhenDownload], [useCellFormatWhenDownload], [kpColumnFormatWhenDownload], [fileNameWhenDownload], [sheetNameWhenDownload], [editable], [textLabelDataName], [textPlaceholderDataName], [textLabelDataDescription], [textPlaceholderDataDescription], [tooltipAddRow], [tooltipDeleteSelectedRows], [tooltipDownloadExcelFile], [tooltipDownloadExcelFileForDisplay], [tooltipDownloadExcelFileForHead], [tooltipUploadExcelFile], [successMsgFromAddRow], [errorMsgFromAddRow], [errorMsgFromRemoveRow], [successMsgFromUploadData], [errorMsgFromUploadData], [errorMsgFromUploadEmptyData], [successMsgFromDownloadData], [errorMsgFromDownloadData], [errorMsgFromNoName], [errorMsgFromNoData], [uploadModeTitle], [uploadModeTextForReplace], [uploadModeTextForAppend], [labelContentForUpload], [opt], [opt.keys], opt.rows, [opt.kpHead], [opt.defHeadAlignH], [opt.kpHeadAlignH], [opt.defHeadSort], [opt.kpHeadSort], [opt.defHeadSortMethod], [opt.kpHeadSortMethod], [opt.kpHeadFixLeft], [opt.defHeadFilter], [opt.kpHeadFilter], [opt.defHeadFilterType], [opt.kpHeadFilterType], [opt.defHeadDrag], [opt.kpHeadDrag], [opt.kpHeadCheckBox], [opt.kpHeadFocusHighlight], [opt.kpHeadHide], [opt.kpRowStyle], [opt.kpRowDrag], [opt.genRowsPinnTop], [opt.genRowsPinnBottom], [opt.kpColStyle], [opt.kpColSpan], [opt.defHeadMinWidth], [opt.defHeadMaxWidth], [opt.kpHeadWidth], [opt.defCellAlignH], [opt.kpCellAlignH], [opt.defCellEditable], [opt.kpCellEditable], [opt.kpCellFormat], [opt.kpConvertKeysWhenUploadData], [opt.rowsChange], [opt.rowClick], [opt.rowDbClick], [opt.rowChange], [opt.rowChecked], [opt.rowMouseEnter], [opt.rowMouseLeave], [opt.cellClick], [opt.cellDbClick], [opt.cellChange], [opt.cellMouseEnter], [opt.cellMouseLeave], [opt.rowDragEnter], [opt.rowDragMove], [opt.rowDragEnd], [opt.rowDragLeave], [opt.rowDragChange], [opt.filterChange], [opt.autoFitColumn], [opt.language], [opt.localeText], [opt.showOverlayWhenFilteredEmpty], [opt.logDetail], [opt.funLog], [opt.beforeAddRow], [opt.optForUploadData], [opt.modifyDataWhenSave], [opt.checkNoDataWhenSave], [cmpZIndex] | 可增刪列、編輯與Excel上傳下載之表格元件 事件:success、error |
 
 <!-- wpt:api:end -->
 
@@ -113,7 +113,7 @@ new Vue({
         description: 'The relationship between different car types and prices',
         opt: {
             keys: ['make', 'model', 'price'],
-            kpHeadFilterType: { //default: num (num,text,time,set)
+            kpHeadFilterType: { //default: num (num,text,time)
                 'make': 'text',
                 'model': 'text',
                 'price': 'num',
@@ -171,6 +171,31 @@ export default {
 
 ## Breaking changes
 
+版本晚於 1.0.117:
+
+- **可否編輯為單一之值**:`opt.defCellEditable` 為布林值時以其為準,否則取 `editable`.儲存格、選單按鈕、資訊區輸入框、`checkId` 之核選欄與列拖曳皆依此值.原只有儲存格依 `opt.defCellEditable`,其餘依 `editable`;兩者給不同值者畫面會改變:
+
+  | `editable` | `opt.defCellEditable` | 原本 | 現在 |
+  |---|---|---|---|
+  | `true` | `false` | 有新增、上傳鈕、輸入框與核選欄,儲存格不可編輯 | 整個元件為顯示模式 |
+  | `true` | 非布林值 | 同上 | 整個元件為編輯模式 |
+  | `false` 或未給 | `true` | 無新增、上傳鈕、輸入框與核選欄,儲存格可編輯 | 整個元件為編輯模式 |
+
+  要保留選單而部分欄位不可編輯者,改用 `opt.kpCellEditable`.
+- **顯示模式不可拖曳列**:`opt.kpRowDrag` 只在可編輯時有作用.原於顯示模式亦可拖曳而改變列序.
+- **`opt` 之值為 `undefined` 或 `null` 者視為未給**.`opt.language`、`opt.defCellEditable`、`opt.kpHeadHide`、`opt.kpHeadFixLeft`、`opt.kpHeadCheckBox` 之型別不符或不在可選值者亦同,改採對應屬性(`language`、`editable`、`hideIds`、`fixIds`、`checkId`)之值;空物件仍為有效值.原會蓋掉屬性之值.
+- **換表後不留前一張表之勾選與過濾狀態**:換成無欄位而不顯示之表時,以 `opt.rowChecked([])` 與 `opt.filterChange({ …, isFilter: false })` 各通知一次(原不通知).
+- **`uploadData(mode)` 之引數有效時以引數為準**,未給或無效時才取 `opt.optForUploadData.uploadMode`(原相反).
+- **下載檔名未以 `.xlsx` 結尾(不分大小寫)時自動補上**:`fileNameWhenDownload` 給 `'a.b'` 者存為 `a.b.xlsx`(原存為 `a.b`).
+- **`opt.rows` 中數列為同一物件,或共用同一內層物件者,載入後各自獨立**:編輯其一不再改動其他列.上傳時 `beforeUpload` 所回傳之各列亦同.
+- **欄位 key 與 `sortColIds` 一律為字面鍵名**:含「.」者讀寫該名稱之鍵,不解析為巢狀路徑.要顯示巢狀值者,請先攤平為單層欄位再給予 `opt.rows`.欄名與物件內建成員同名(如 `constructor`)者同一般欄位.
+- **面板只改上下內距或框線時,表格高度隨之重算**(`box-sizing` 為 `border-box` 且面板高度不變者,原不重算).
+- **上傳期間元件已移除者,結束時不再觸發 `success` 事件**.
+- **`opt.defHeadFilterType` 與 `opt.kpHeadFilterType` 不接受 `'set'`**:可用值為 `'num'`、`'text'`、`'time'`,其餘值採預設並於主控台提示.
+- **欄寬與欄合併之無效值採預設**:`opt.defHeadMinWidth`、`opt.defHeadMaxWidth`、`opt.kpHeadWidth` 須為 0 以上之有限數值或其數字字串,其餘視為未給;`opt.kpColSpan` 函數之回傳值須為 1 以上之整數,其餘視為 1.
+- **以鍵盤貼上時,只採用發生於該表格內之貼上**:先在頁面他處貼上之文字不再用於表格.
+- 直接呼叫表格之 `showKeys` 者,切換之欄位於其他設定變更後保留(原還原為 `opt.kpHeadHide` 之顯示).
+
 版本晚於 1.0.116:
 
 - **面板高度於執行期改變時,表格高度隨之重算**(例:以 `style` 改變 `height`,或面板高度隨外層容器改變).原只於視窗縮放,或選單與資訊區之尺寸改變時重算.曾於改變面板高度後自行觸發 `window` 之 `resize` 事件者可移除.
@@ -204,7 +229,7 @@ npm test
 - 須 Node.js 22.15 以上(`unit-` 測試以 `module.registerHooks` 載入 `.vue`).
 - 瀏覽器由 `w-package-tools-e2e` 取得,本機沒有時第一次執行會下載一次;測試頁面不連網.
 - 只跑一檔:`npx mocha test/unit-tableEdit.test.mjs`、`npx mocha test/e2e-tableData.test.mjs --timeout 180000`.
-- 案名標[紅]者以 1.0.111 之 `src` 會失敗,標[對照]者改前改後皆通過.以環境變數 `TEST_SRC_COMPONENTS` 指定另一份 `src/components`(須位於本套件資料夾內)即可驗證.
+- 案名標[紅]者以該項修正前之 `src` 會失敗,標[對照]者改前改後皆通過.以環境變數 `TEST_SRC_COMPONENTS` 指定另一份 `src/components`(須位於本套件資料夾內)即可驗證.
 
 ## Documentation
 To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-table-vue/global.html).

@@ -1,6 +1,6 @@
 //e2e: 數據之載入、編輯、增刪、排序、過濾、存檔與換表(真瀏覽器、真滑鼠鍵盤)
-//規格: src/components/WTableEdit.vue 之 JSDoc、README〈用法〉、sgud/rule/rulebook.md R01、R02
-//案名標[紅]者以 1.0.111 之 src 會紅, 標[對照]者改前改後皆綠
+//規格: src/components/WTableEdit.vue 之 JSDoc、README〈用法〉、sgud/rule/rulebook.md R01、R02、R06～R10
+//案名標[紅]者以修正前之 src 會紅(加入該案時之前一版), 標[對照]者改前改後皆綠
 import fs from 'fs'
 import assert from 'assert/strict'
 import getDataFromExcelFileU8Arr from 'wsemi/src/getDataFromExcelFileU8Arr.mjs'
@@ -400,6 +400,245 @@ describe('e2e-tableData', function() {
         assert.equal(innerTags, 0)
         let r = await clickSave(page)
         assert.deepEqual(r.rows.map((v) => v.name), ['<u>e</u>', 'a & b &amp; c', '<hr class="x">c'])
+        assertClean(ctx)
+    })
+
+    //modeOf, 畫面各部分是否為編輯: 使用端之 slot 所收之 editable、新增與上傳鈕、名稱與說明之輸入框、核選欄、列拖曳之把手
+    let modeOf = async (page) => ({
+        slot: await page.locator('#t [data-slot="btns-left"]').innerText(),
+        add: await menuButton(page, 'add').count(),
+        upload: await menuButton(page, 'upload').count(),
+        inputs: await page.locator('#t input[placeholder^="Please enter"]').count(),
+        checks: await page.locator('#t .ag-row input[type="checkbox"]').count(),
+        drags: await page.locator('#t .ag-row .ag-drag-handle').count(),
+    })
+    const EDITING = { slot: 'true', add: 1, upload: 1, inputs: 2, checks: 3, drags: 3 }
+    const SHOWING = { slot: 'false', add: 0, upload: 0, inputs: 0, checks: 0, drags: 0 }
+
+    //mountMode, editable 與 opt.defCellEditable(null 為未給)
+    let mountMode = async (editable, def) => {
+        await mountTable(ctx, (a) => ({
+            props: {
+                name: 'N0',
+                editable: a.editable,
+                checkId: 'id',
+                opt: { keys: ['id', 'name', 'qty'], kpRowDrag: { qty: true }, rows: a.rows, ...(a.def === null ? {} : { defCellEditable: a.def }) },
+            },
+            slots: { 'btns-left': (p) => String(p.editable) },
+        }), { rows: ROWS, editable, def })
+        return ctx.page
+    }
+
+    //clearByKey, 點選儲存格後按 Delete 鍵, 回傳其後該格之文字
+    let clearByKey = async (page, ri, key) => {
+        await cell(page, ri, key).click()
+        await page.keyboard.press('Delete')
+        await waitGridIdle(page, { minCells: 1, stableMs: 300 })
+        return (await tableRows(page))[ri][key]
+    }
+
+    it('ED19[紅] R07: editable 為 false 而 opt.defCellEditable 為 true 時整個元件為編輯模式; 執行期改為 false 時整個轉為顯示模式並保留未存之編輯', async function() {
+        let page = await mountMode(false, true)
+        assert.deepEqual(await modeOf(page), EDITING)
+        await editCell(page, 0, 'name', 'avocado')
+        assert.equal(await clearByKey(page, 1, 'name'), '')
+        await setProps(page, (p) => {
+            p.opt = { ...p.opt, defCellEditable: false }
+        })
+        await waitUntilExist(page, '顯示模式', () => document.querySelector('#t [data-slot="btns-left"]').innerText === 'false')
+        await waitGridIdle(page, { minCells: 1, stableMs: 300 })
+        assert.deepEqual(await modeOf(page), SHOWING)
+        assert.equal(await clearByKey(page, 2, 'name'), 'cherry')
+        await cell(page, 2, 'name').dblclick()
+        await waitGridIdle(page, { minCells: 1, stableMs: 300 })
+        assert.equal(await page.locator('#t .ag-cell input:not([type="checkbox"])').count(), 0)
+        assert.deepEqual((await clickSave(page)).rows.map((r) => r.name || ''), ['avocado', '', 'cherry'])
+        assertClean(ctx)
+    })
+
+    it('ED20[紅] R07: editable 為 true 而 opt.defCellEditable 為 false 時整個元件為顯示模式; 改為未給時依 editable', async function() {
+        let page = await mountMode(true, false)
+        assert.deepEqual(await modeOf(page), SHOWING)
+        assert.equal(await clearByKey(page, 0, 'name'), 'apple')
+        await setProps(page, (p) => {
+            p.opt = { ...p.opt, defCellEditable: undefined }
+        })
+        await waitUntilExist(page, '編輯模式', () => document.querySelector('#t [data-slot="btns-left"]').innerText === 'true')
+        await waitGridIdle(page, { minCells: 1, stableMs: 300 })
+        assert.deepEqual(await modeOf(page), EDITING)
+        assert.equal(await clearByKey(page, 0, 'name'), '')
+        assertClean(ctx)
+    })
+
+    it('ED21[紅] R01: opt 之值為 undefined、null 或無效者視為未給, 仍依 hideIds、fixIds、checkId 與 editable', async function() {
+        let page = await mount({ props: { hideIds: 'qty', fixIds: 'id', checkId: 'id' } })
+        let state = async () => ({
+            heads: (await tableHeads(page)).map((v) => v[0]),
+            fixed: await page.locator('#t .ag-pinned-left-header .ag-header-cell[col-id="id"]').count() > 0,
+            checks: await page.locator('#t .ag-row input[type="checkbox"]').count(),
+            add: await menuButton(page, 'add').count(),
+        })
+        let ans = { heads: ['id', 'name'], fixed: true, checks: 3, add: 1 }
+        assert.deepEqual(await state(), ans, '未給')
+        for (let k of ['undefined', 'null', '無效']) {
+            await setProps(page, (p, a) => {
+                let v = { undefined, null: null, 無效: 'x' }[a.k]
+                p.opt = { ...p.opt, kpHeadHide: v, kpHeadFixLeft: v, kpHeadCheckBox: v, defCellEditable: v, language: v, kpHead: { name: a.k } }
+            }, { k })
+            await waitUntilExist(page, '新表頭', (t) => document.querySelector('#t .ag-header-row-column .ag-header-cell[col-id="name"]').innerText.trim() === t, { arg: k })
+            await waitGridIdle(page, { minCells: 1, stableMs: 300 })
+            assert.deepEqual(await state(), ans, k)
+        }
+        assertClean(ctx)
+    })
+
+    //mountState, 已勾選第 1 列並以 name 欄過濾之表, 其 rowChecked 與 filterChange 記於 window.__cb
+    let mountState = async () => {
+        await mountTable(ctx, (rows) => ({
+            props: {
+                name: 'N0',
+                editable: true,
+                checkId: 'id',
+                opt: {
+                    keys: ['id', 'name', 'qty'],
+                    kpHeadFilterType: { id: 'text', name: 'text' },
+                    rows,
+                    rowChecked: (rs) => window.__cb.push(['rowChecked', rs.map((r) => r.rowInd)]),
+                    filterChange: (m) => window.__cb.push(['filterChange', m.isFilter]),
+                },
+            },
+        }), ROWS)
+        let page = ctx.page
+        await typeFilter(page, 'name', 'an')
+        await waitRowCount(page, 1)
+        await cell(page, 0, 'id').locator('input[type="checkbox"]').click()
+        await menuButton(page, 'remove').waitFor({ state: 'visible' })
+        await menuButton(page, 'downloadDisplay').waitFor({ state: 'visible' })
+        await takeCb(page)
+        return page
+    }
+    let takeCb = (page) => page.evaluate(() => window.__cb.splice(0))
+    let buttons = async (page) => [await menuButton(page, 'remove').count(), await menuButton(page, 'downloadDisplay').count()]
+
+    it('ED22[紅] R02: 換成無欄位而不顯示之表時, 以 rowChecked 與 filterChange 各通知一次; 其後換成新表時, 刪除鈕與下載過濾後數據鈕皆不出現', async function() {
+        let page = await mountState()
+        await setProps(page, (p) => {
+            p.opt = { rows: [], rowChecked: p.opt.rowChecked, filterChange: p.opt.filterChange }
+        })
+        await waitUntilExist(page, '表格移除', () => !document.querySelector('#t .ag-root-wrapper'))
+        assert.deepEqual(await takeCb(page), [['rowChecked', []], ['filterChange', false]])
+        await setProps(page, (p) => {
+            p.opt = { ...p.opt, keys: ['id'], rows: [{ id: 's1' }] }
+        })
+        await waitRowCount(page, 1)
+        assert.deepEqual(await buttons(page), [0, 0])
+        assertClean(ctx)
+    })
+
+    it('ED23[對照] R02: 換成同欄之新表時, 勾選清空並通知一次; 表頭過濾仍作用於新表, 故過濾狀態與下載過濾後數據鈕維持', async function() {
+        let page = await mountState()
+        await setProps(page, (p) => {
+            p.opt = { ...p.opt, rows: [{ id: 's1', name: 'mango', qty: 1 }, { id: 's2', name: 'fig', qty: 2 }] }
+        })
+        await waitUntilExist(page, '新表之列', () => document.querySelector('#t .ag-row[row-index="0"] .ag-cell[col-id="name"]').innerText.trim() === 'mango')
+        await waitGridIdle(page, { minCells: 1, stableMs: 500 })
+        assert.deepEqual([(await tableRows(page)).map((r) => r.name), await buttons(page), await takeCb(page)], [['mango'], [0, 1], [['rowChecked', []]]])
+        //換成不同欄之新表: 過濾不再存在
+        await setProps(page, (p) => {
+            p.opt = { ...p.opt, keys: ['id', 'x'], rows: [{ id: 't1', x: 1 }, { id: 't2', x: 2 }] }
+        })
+        await waitRowCount(page, 2)
+        await waitUntilExist(page, '過濾解除之通知', () => window.__cb.length > 0)
+        assert.deepEqual([await buttons(page), await takeCb(page)], [[0, 0], [['filterChange', false]]])
+        assertClean(ctx)
+    })
+
+    it('ED24[紅] R08: 欄位與物件內建成員同名時, 排序、顯示、編輯、新增、上傳與存檔皆如同一般欄位', async function() {
+        await mountTable(ctx, (json) => ({
+            props: {
+                name: 'N0',
+                editable: true,
+                sortColIds: 'constructor',
+                opt: { rows: JSON.parse(json), optForUploadData: { uploadMode: 'append' } },
+            },
+        }), '[{"constructor":"c2","toString":"t2","__proto__":"p2"},{"toString":"t3"},{"constructor":"c1","__proto__":"p1"}]')
+        let page = ctx.page
+        //表格以 <欄名>_1 為此類欄位之 col-id, 表頭文字仍為欄名
+        assert.deepEqual((await tableHeads(page)).map((v) => v[1]), ['constructor', 'toString', '__proto__'])
+        let texts = async () => (await tableRows(page)).map((r) => ['constructor_1', 'toString_1', '__proto___1'].map((k) => r[k]))
+        assert.deepEqual(await texts(), [['c1', '', 'p1'], ['c2', 't2', 'p2'], ['', 't3', '']])
+        await editCell(page, 0, 'toString_1', 'T')
+        await editCell(page, 2, '__proto___1', 'P')
+        await clickMenu(page, 'add')
+        await waitRowCount(page, 4)
+        await editCell(page, 3, 'constructor_1', 'C')
+        await uploadFile(page, [{ constructor: 'c5', toString: 't5', z: '' }, { constructor: '', toString: '', z: 'only z' }])
+        await waitRowCount(page, 5)
+        //__proto__ 為鍵之物件不可經 page.evaluate 傳回, 於頁面內轉為字串
+        let json = await page.evaluate(() => JSON.stringify(window.__vm.$refs.t.save().rows))
+        assert.equal(json, '[{"constructor":"c1","toString":"T","__proto__":"p1"},{"constructor":"c2","toString":"t2","__proto__":"p2"},{"constructor":"","toString":"t3","__proto__":"P"},{"constructor":"C","toString":"","__proto__":""},{"constructor":"c5","toString":"t5","__proto__":""}]')
+        assertClean(ctx)
+    })
+
+    it('ED25[紅] R09: opt.rows 之數列為同一物件時, 編輯其一只改該列, 其他列與使用端之物件不變', async function() {
+        await mountTable(ctx, () => {
+            window.__row = { id: 'r', name: 'same' }
+            return { props: { name: 'N0', editable: true, opt: { keys: ['id', 'name'], rows: [window.__row, window.__row, window.__row] } } }
+        })
+        let page = ctx.page
+        await editCell(page, 1, 'name', 'edited')
+        await waitGridIdle(page, { minCells: 1, stableMs: 300 })
+        assert.deepEqual((await tableRows(page)).map((r) => r.name), ['same', 'edited', 'same'])
+        let r = await clickSave(page)
+        assert.deepEqual([r.rows.map((v) => v.name), r.rowsTemp.map((v) => v.name)], [['same', 'edited', 'same'], ['same', 'same', 'same']])
+        assert.equal(await page.evaluate(() => window.__row.name), 'same')
+        assertClean(ctx)
+    })
+
+    it('ED26[紅] R10: 下載檔名含「.」而未以 .xlsx 結尾時補 .xlsx; 已為 .xlsx 結尾(不分大小寫)者不變', async function() {
+        let page = await mount({ props: { fileNameWhenDownload: '2026.12' } })
+        for (let [name, ans] of [['2026.12', '2026.12.xlsx'], ['report', 'report.xlsx'], ['A.XLSX', 'A.XLSX']]) {
+            await setProps(page, (p, v) => {
+                p.fileNameWhenDownload = v
+            }, name)
+            let pm = page.waitForEvent('download')
+            await clickMenu(page, 'download')
+            assert.equal((await pm).suggestedFilename(), ans)
+        }
+        assertClean(ctx)
+    })
+
+    it('ED27[對照] opt.kpHeadFilterType 未指定或為不支援之 set 之欄, 採 opt.defHeadFilterType', async function() {
+        let page = await mount({ opt: { defHeadFilterType: 'text', kpHeadFilterType: { name: 'set' } } })
+        await typeFilter(page, 'name', 'an')
+        await waitRowCount(page, 1)
+        assert.deepEqual((await tableRows(page)).map((r) => r.id), ['r2'])
+        await typeFilter(page, 'name', '')
+        await waitRowCount(page, 3)
+        await typeFilter(page, 'id', 'r3')
+        await waitRowCount(page, 1)
+        assert.deepEqual((await tableRows(page)).map((r) => r.id), ['r3'])
+        assertClean(ctx)
+    })
+
+    it('ED28[對照] 有勾選與未存之編輯時新增列: 編輯保留而勾選清空, 其後編輯新列與刪除所勾之數列皆正確存出', async function() {
+        let page = await mount({ props: { checkId: 'id' } })
+        await editCell(page, 1, 'name', 'blueberry')
+        await cell(page, 0, 'id').locator('input[type="checkbox"]').click()
+        await menuButton(page, 'remove').waitFor({ state: 'visible' })
+        await clickMenu(page, 'add')
+        await waitRowCount(page, 4)
+        await waitUntilExist(page, '表格更新後清空勾選', () => window.__vm.$refs.t.rowsSelect.length === 0)
+        assert.equal(await menuButton(page, 'remove').count(), 0)
+        await editCell(page, 3, 'name', 'elder')
+        await cell(page, 0, 'id').locator('input[type="checkbox"]').click()
+        await cell(page, 2, 'id').locator('input[type="checkbox"]').click()
+        await waitUntilExist(page, '勾選兩列', () => window.__vm.$refs.t.rowsSelect.length === 2)
+        await clickMenu(page, 'remove')
+        await waitRowCount(page, 2)
+        await editCell(page, 1, 'name', 'endive')
+        let r = await clickSave(page)
+        assert.deepEqual([r.rows.map((v) => [v.name, v.qty]), r.rowsTemp], [[['blueberry', 5], ['endive', '']], ROWS])
         assertClean(ctx)
     })
 

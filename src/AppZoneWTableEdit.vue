@@ -785,7 +785,7 @@ export default {
     },
     data: function() {
         let keys1 = ['make', 'model', 'price']
-        let kpHeadFilterType1 = { //default: num (num,text,time,set)
+        let kpHeadFilterType1 = { //default: num (num,text,time)
             'make': 'text',
             'model': 'text',
             'price': 'num',
@@ -806,7 +806,7 @@ export default {
             { make: 'Subaru', model: 'BRZ', price: 48000 },
         ]
         let keys2 = ['id', 'mappingId', 'order', 'make', 'model', 'price', 'isActive']
-        let kpHeadFilterType2 = { //default: num (num,text,time,set)
+        let kpHeadFilterType2 = { //default: num (num,text,time)
             'id': 'text',
             'mappingId': 'text',
             'order': 'num',
@@ -831,7 +831,7 @@ export default {
             { id: 'id-Subaru', mappingId: 'car_table', order: 3, make: 'Subaru', model: 'BRZ', price: 48000, isActive: 'y' },
         ]
         let keys3 = ['id', 'mappingId', 'order', 'make', 'model', 'price', 'isActive']
-        let kpHeadFilterType3 = { //default: num (num,text,time,set)
+        let kpHeadFilterType3 = { //default: num (num,text,time)
             'id': 'text',
             'mappingId': 'text',
             'order': 'num',
