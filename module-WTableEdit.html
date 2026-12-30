@@ -58,7 +58,11 @@
         <div class="container-overview">
         
             
-                <div class="description usertext"></p></div></div> 
+                <div class="description usertext"><p>可增刪列、編輯與Excel上傳下載之表格元件</p>
+<p>方法(以ref取得元件後呼叫，例如this.$refs.table.save())：
+save()：無輸入，回傳當前的name、description、rows與修改前的nameTemp、descriptionTemp、rowsTemp所構成的物件，無法儲存時回傳{ err }；為同步函數，不觸發事件
+uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字串，可選'replace'、'append'，有效時以其為準，未給或無效時取opt.optForUploadData.uploadMode</p>
+<p>opt之各鍵給undefined或null者視為未給；opt.language、opt.defCellEditable、opt.kpHeadHide、opt.kpHeadFixLeft、opt.kpHeadCheckBox有對應之屬性，給有效值(各kp物件含空物件)時複寫屬性，無效值視為未給而採屬性之值</p></p></div></div> 
 
 
 <h3 class="subsection-title" style="margin-top: 1em" data-jsdoc-vuejs="section-props">Props</h3>
@@ -125,7 +129,7 @@
         <td>String|Array</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入初始化時自動排序數據的欄位，為字串或陣列，若輸入陣列時則依照順序排序，故最末者代表最終排序。預設''</td>
+        <td>輸入初始化時自動排序數據的欄位，為字串或陣列，若輸入陣列時則依照順序排序，故最末者代表最終排序，各欄名為字面鍵名(含「.」者不解析為巢狀路徑)。預設''</td>
     </tr><tr>
         <td><code>hideIds</code></td>
         <td>String|Array</td>
@@ -143,7 +147,7 @@
         <td>String</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入欲使用核選方塊欄位字串，可被opt.kpHeadCheckBox複寫，預設''</td>
+        <td>輸入欲使用核選方塊欄位字串，供勾選後刪除列，只在可編輯(見editable)時有作用，顯示模式須使用核選方塊者改給opt.kpHeadCheckBox，可被opt.kpHeadCheckBox複寫，預設''</td>
     </tr><tr>
         <td><code>removeIdsWhenDownload</code></td>
         <td>String|Array</td>
@@ -185,7 +189,7 @@
         <td>String</td>
         <td><code>'data.xlsx'</code></td>
         <td>No</td>
-        <td>輸入下載Excel檔案時儲存檔名稱字串，無副檔名時自動補'.xlsx'，預設'data.xlsx'</td>
+        <td>輸入下載Excel檔案時儲存檔名稱字串，未以'.xlsx'結尾(不分大小寫)時自動補上，例如'a.b'存為'a.b.xlsx'，預設'data.xlsx'</td>
     </tr><tr>
         <td><code>sheetNameWhenDownload</code></td>
         <td>String</td>
@@ -197,13 +201,13 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否可編輯布林值，可被opt.defCellEditable複寫，預設為false</td>
+        <td>輸入是否可編輯布林值，可被opt.defCellEditable複寫：實際可否編輯為opt.defCellEditable(為布林值時)，否則為editable，儲存格、選單按鈕(新增、刪除、上傳)、資訊區輸入框、checkId之核選方塊、opt.kpRowDrag之列拖曳與Delete鍵清除儲存格皆依此值，預設為false</td>
     </tr><tr>
         <td><code>textLabelDataName</code></td>
         <td>String</td>
-        <td><code>'Data name</code></td>
+        <td><code>'Data name:'</code></td>
         <td>No</td>
-        <td>輸入數據名稱字串，預設'Data name'</td>
+        <td>輸入數據名稱字串，預設'Data name:'</td>
     </tr><tr>
         <td><code>textPlaceholderDataName</code></td>
         <td>String</td>
@@ -213,9 +217,9 @@
     </tr><tr>
         <td><code>textLabelDataDescription</code></td>
         <td>String</td>
-        <td><code>'Data description'</code></td>
+        <td><code>'Data description:'</code></td>
         <td>No</td>
-        <td>輸入數據說明字串，預設'Data description'</td>
+        <td>輸入數據說明字串，預設'Data description:'</td>
     </tr><tr>
         <td><code>textPlaceholderDataDescription</code></td>
         <td>String</td>
@@ -353,13 +357,13 @@
         <td>Array</td>
         <td>-</td>
         <td>No</td>
-        <td>輸入資料各欄位keys，未給或為空陣列時取opt.rows全部列之欄位聯集(依首次出現之順序)</td>
+        <td>輸入資料各欄位keys，為列物件之字面鍵名(含「.」者不解析為巢狀路徑)，與物件內建成員同名(例如'constructor')者同一般欄位，未給或為空陣列時取opt.rows全部列之欄位聯集：欄名為整數者依數值由小到大排在最前，其餘依首次出現之順序；要指定順序者給opt.keys</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]。儲存格一律顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot</td>
+        <td>輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]，載入時逐列各自複製，其後之編輯不影響所給之資料列，數列為同一物件者亦互不影響。儲存格一律顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot</td>
     </tr><tr>
         <td><code>opt.kpHead</code></td>
         <td>Object</td>
@@ -407,7 +411,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之是否固定於左側物件，預設各key值為false</td>
+        <td>輸入key對應head之是否固定於左側物件，為物件(含空物件)時複寫組件fixIds，預設各key值為false</td>
     </tr><tr>
         <td><code>opt.defHeadFilter</code></td>
         <td>Boolean</td>
@@ -425,13 +429,13 @@
         <td>String</td>
         <td><code>'num'</code></td>
         <td>No</td>
-        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'、'set'，預設為'num'</td>
+        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值於console提示並使用預設，預設為'num'</td>
     </tr><tr>
         <td><code>opt.kpHeadFilterType</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'、'set'，預設各key值為'num'</td>
+        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值於console提示並採用opt.defHeadFilterType，預設{}</td>
     </tr><tr>
         <td><code>opt.defHeadDrag</code></td>
         <td>Boolean</td>
@@ -449,7 +453,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head與key的各列是否使用核選方塊物件，預設各key值為false</td>
+        <td>輸入key對應head與key的各列是否使用核選方塊物件，為物件(含空物件)時複寫組件checkId，編輯與顯示模式皆有作用，預設各key值為false</td>
     </tr><tr>
         <td><code>opt.kpHeadFocusHighlight</code></td>
         <td>Object</td>
@@ -461,7 +465,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head是否隱藏物件，預設各key值為false</td>
+        <td>輸入key對應head是否隱藏物件，為物件(含空物件)時複寫組件hideIds，預設各key值為false；以w-aggrid-vue之showKeys方法改變顯示之欄後，隱藏之欄與opt.keys之內容皆未變者，其後之設定變更保留showKeys之結果</td>
     </tr><tr>
         <td><code>opt.kpRowStyle</code></td>
         <td>Object</td>
@@ -473,7 +477,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false</td>
+        <td>輸入key對應col之是否能拖曳排序物件，只在可編輯(見editable)時有作用，拖曳後之列序為save回傳之列序，表頭過濾或排序生效時不可拖曳，預設各key值為false</td>
     </tr><tr>
         <td><code>opt.genRowsPinnTop</code></td>
         <td>function</td>
@@ -497,25 +501,25 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col span之物件，可設定各key欄之col span，預設各key值為undefined</td>
+        <td>輸入key對應col span之物件，各key值為函數，簽名為(value, key, row, params)，回傳該儲存格合併之欄數，須為1以上之整數或其數字字串，其餘視為1(不合併)，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.defHeadMinWidth</code></td>
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最小寬度數字，預設為null</td>
+        <td>輸入cell預設最小寬度數字，單位為px，為0以上之有限數值或其數字字串，其餘視為未給，預設為null</td>
     </tr><tr>
         <td><code>opt.defHeadMaxWidth</code></td>
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最大寬度數字，預設為null</td>
+        <td>輸入cell預設最大寬度數字，單位為px，為0以上之有限數值或其數字字串，其餘視為未給，預設為null</td>
     </tr><tr>
         <td><code>opt.kpHeadWidth</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之寬度物件，預設各key值為undefined</td>
+        <td>輸入key對應cell之寬度物件，單位為px，各值為0以上之有限數值或其數字字串，其餘視為未給，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.defCellAlignH</code></td>
         <td>String</td>
@@ -533,13 +537,13 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入cell預設之是否可編輯布林值，給予時複寫組件editable，預設為false</td>
+        <td>輸入是否可編輯布林值，為布林值時複寫組件editable(所及之範圍見editable)，預設同組件editable</td>
     </tr><tr>
         <td><code>opt.kpCellEditable</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之是否可編輯物件，預設各key值為defCellEditable</td>
+        <td>輸入key對應cell之是否可編輯物件，只控制各欄之儲存格而不影響選單等其他部分，各key值可為布林值，或簽名為(params)=>boolean之函數(params同ag-grid之EditableCallbackParams)逐列判斷，預設各key值為實際可否編輯(見editable)</td>
     </tr><tr>
         <td><code>opt.kpCellFormat</code></td>
         <td>Object</td>
@@ -581,7 +585,7 @@
         <td>function</td>
         <td><code>function(){}</code></td>
         <td>No</td>
-        <td>輸入row checked之觸發事件，需使用kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，預設為function(){}</td>
+        <td>輸入row checked之觸發事件，需使用checkId或kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，有勾選而換表時傳入空陣列，預設為function(){}</td>
     </tr><tr>
         <td><code>opt.rowMouseEnter</code></td>
         <td>function</td>
@@ -625,11 +629,41 @@
         <td>No</td>
         <td>輸入cell mouseleave之觸發事件，預設為function(){}</td>
     </tr><tr>
+        <td><code>opt.rowDragEnter</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入開始拖曳列之觸發事件，需使用kpRowDrag，傳入(ind, -1, row)，ind為被拖曳之列之列序，row為被拖曳之整列，預設為function(){}</td>
+    </tr><tr>
+        <td><code>opt.rowDragMove</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入拖曳列移動時之觸發事件，傳入(indFrom, indTo, row)，indFrom為開始拖曳時之列序，indTo為當下之列序，預設為function(){}</td>
+    </tr><tr>
+        <td><code>opt.rowDragEnd</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入於表格內放開被拖曳列之觸發事件，傳入(indFrom, indTo, row, rows)，rows為依opt.keys提取之新列序數據副本，就地修改不影響表格，預設為function(){}</td>
+    </tr><tr>
+        <td><code>opt.rowDragLeave</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入被拖曳列離開表格之觸發事件，傳入同rowDragEnd，預設為function(){}</td>
+    </tr><tr>
+        <td><code>opt.rowDragChange</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入拖曳排序寫回表格後之觸發事件，於rowDragEnd或rowDragLeave之後觸發，傳入同rowDragEnd，rows為寫回後之列序，被拖曳之列已不在表格者不觸發，預設為function(){}</td>
+    </tr><tr>
         <td><code>opt.filterChange</code></td>
         <td>function</td>
         <td><code>function(){}</code></td>
         <td>No</td>
-        <td>輸入filter change之觸發事件，於掛載時與表頭過濾變更時各觸發1次，傳入{ from, filterall, flts, isFilter }，isFilter為是否過濾中(組件據此顯示下載過濾後數據按鈕)，其餘鍵值見w-aggrid-vue之opt.filterChange，預設為function(){}</td>
+        <td>輸入filter change之觸發事件，於掛載時與表頭過濾變更時各觸發1次，過濾中換成無欄位而不顯示之表時亦觸發1次，傳入{ from, filterall, flts, isFilter }，isFilter為是否過濾中(組件據此顯示下載過濾後數據按鈕)，其餘鍵值見w-aggrid-vue之opt.filterChange，預設為function(){}</td>
     </tr><tr>
         <td><code>opt.autoFitColumn</code></td>
         <td>Boolean</td>
@@ -641,7 +675,31 @@
         <td>String</td>
         <td><code>'en'</code></td>
         <td>No</td>
-        <td>輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，預設同組件language</td>
+        <td>輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，有效時複寫組件language，預設同組件language</td>
+    </tr><tr>
+        <td><code>opt.localeText</code></td>
+        <td>Object</td>
+        <td><code>{}</code></td>
+        <td>No</td>
+        <td>輸入覆寫表格文字之字典物件，鍵同ag-grid之locale鍵(例如'noRowsToShow'、'filterOoo'，另有'noRowsToShowFiltered')，值為字串(可為空字串)，未給之鍵採用language之內建文字；字串原樣使用，不代入ag-grid之${variable}佔位；非物件時於console提示並視為未給，值非字串之鍵略過並於console提示，預設{}</td>
+    </tr><tr>
+        <td><code>opt.showOverlayWhenFilteredEmpty</code></td>
+        <td>Boolean</td>
+        <td><code>true</code></td>
+        <td>No</td>
+        <td>輸入有數據列而過濾後無任何列可顯示時，是否顯示提示文字布林值，文字為localeText之'noRowsToShowFiltered'；數據本身為空時顯示者為'noRowsToShow'，不受此限；非布林值時於console提示並使用預設，預設為true</td>
+    </tr><tr>
+        <td><code>opt.logDetail</code></td>
+        <td>Boolean</td>
+        <td><code>false</code></td>
+        <td>No</td>
+        <td>輸入是否於console輸出表格診斷訊息(無效選項之提示、非預期之內部錯誤等)之細節布林值，預設只輸出固定詞彙、鍵名、值之形狀與錯誤類別，不含所給之值與錯誤訊息原文，須恰為true才輸出遮罩後之細節，預設為false</td>
+    </tr><tr>
+        <td><code>opt.funLog</code></td>
+        <td>function</td>
+        <td><code>null</code></td>
+        <td>No</td>
+        <td>輸入表格診斷訊息之輸出函數，格式為(label, safe, detail)=>{}，label為固定詞彙之訊息，safe為安全摘要物件，detail為遮罩後之細節(有細節之訊息才有)；給予時表格之診斷訊息皆只交給它而不寫console(logDetail不作用)，不含本組件自行記錄之錯誤，預設為null</td>
     </tr><tr>
         <td><code>opt.beforeAddRow</code></td>
         <td>function</td>
@@ -653,7 +711,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
+        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇；直接呼叫組件uploadData並給予有效之模式引數者，以引數為準)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
     </tr><tr>
         <td><code>opt.modifyDataWhenSave</code></td>
         <td>function</td>
@@ -692,10 +750,6 @@
     </tr>
     </thead>
     <tbody><tr>
-        <td><code>save</code></td>
-        <td>Object</td>
-        <td>指調用組件的method，無輸入，會回傳當前的name、description、rows與修改前的nameTemp、descriptionTemp、rowsTemp所構成的物件，無法儲存時回傳{ err }</td>
-    </tr><tr>
         <td><code>success</code></td>
         <td>String</td>
         <td>當新增數據、上傳數據、下載數據成功時觸發，回傳對應成功訊息字串</td>
@@ -720,7 +774,11 @@
 <dl class="details">
     
     <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li></p></div></div> 
+    <dd class="tag-description"><ul class="dummy"><li><p>可增刪列、編輯與Excel上傳下載之表格元件</p>
+<p>方法(以ref取得元件後呼叫，例如this.$refs.table.save())：
+save()：無輸入，回傳當前的name、description、rows與修改前的nameTemp、descriptionTemp、rowsTemp所構成的物件，無法儲存時回傳{ err }；為同步函數，不觸發事件
+uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字串，可選'replace'、'append'，有效時以其為準，未給或無效時取opt.optForUploadData.uploadMode</p>
+<p>opt之各鍵給undefined或null者視為未給；opt.language、opt.defCellEditable、opt.kpHeadHide、opt.kpHeadFixLeft、opt.kpHeadCheckBox有對應之屬性，給有效值(各kp物件含空物件)時複寫屬性，無效值視為未給而採屬性之值</p></p></div></div> 
 
 
 <h3 class="subsection-title" style="margin-top: 1em" data-jsdoc-vuejs="section-props">Props</h3>
@@ -787,7 +845,7 @@
         <td>String|Array</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入初始化時自動排序數據的欄位，為字串或陣列，若輸入陣列時則依照順序排序，故最末者代表最終排序。預設''</td>
+        <td>輸入初始化時自動排序數據的欄位，為字串或陣列，若輸入陣列時則依照順序排序，故最末者代表最終排序，各欄名為字面鍵名(含「.」者不解析為巢狀路徑)。預設''</td>
     </tr><tr>
         <td><code>hideIds</code></td>
         <td>String|Array</td>
@@ -805,7 +863,7 @@
         <td>String</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入欲使用核選方塊欄位字串，可被opt.kpHeadCheckBox複寫，預設''</td>
+        <td>輸入欲使用核選方塊欄位字串，供勾選後刪除列，只在可編輯(見editable)時有作用，顯示模式須使用核選方塊者改給opt.kpHeadCheckBox，可被opt.kpHeadCheckBox複寫，預設''</td>
     </tr><tr>
         <td><code>removeIdsWhenDownload</code></td>
         <td>String|Array</td>
@@ -847,7 +905,7 @@
         <td>String</td>
         <td><code>'data.xlsx'</code></td>
         <td>No</td>
-        <td>輸入下載Excel檔案時儲存檔名稱字串，無副檔名時自動補'.xlsx'，預設'data.xlsx'</td>
+        <td>輸入下載Excel檔案時儲存檔名稱字串，未以'.xlsx'結尾(不分大小寫)時自動補上，例如'a.b'存為'a.b.xlsx'，預設'data.xlsx'</td>
     </tr><tr>
         <td><code>sheetNameWhenDownload</code></td>
         <td>String</td>
@@ -859,13 +917,13 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否可編輯布林值，可被opt.defCellEditable複寫，預設為false</td>
+        <td>輸入是否可編輯布林值，可被opt.defCellEditable複寫：實際可否編輯為opt.defCellEditable(為布林值時)，否則為editable，儲存格、選單按鈕(新增、刪除、上傳)、資訊區輸入框、checkId之核選方塊、opt.kpRowDrag之列拖曳與Delete鍵清除儲存格皆依此值，預設為false</td>
     </tr><tr>
         <td><code>textLabelDataName</code></td>
         <td>String</td>
-        <td><code>'Data name</code></td>
+        <td><code>'Data name:'</code></td>
         <td>No</td>
-        <td>輸入數據名稱字串，預設'Data name'</td>
+        <td>輸入數據名稱字串，預設'Data name:'</td>
     </tr><tr>
         <td><code>textPlaceholderDataName</code></td>
         <td>String</td>
@@ -875,9 +933,9 @@
     </tr><tr>
         <td><code>textLabelDataDescription</code></td>
         <td>String</td>
-        <td><code>'Data description'</code></td>
+        <td><code>'Data description:'</code></td>
         <td>No</td>
-        <td>輸入數據說明字串，預設'Data description'</td>
+        <td>輸入數據說明字串，預設'Data description:'</td>
     </tr><tr>
         <td><code>textPlaceholderDataDescription</code></td>
         <td>String</td>
@@ -1015,13 +1073,13 @@
         <td>Array</td>
         <td>-</td>
         <td>No</td>
-        <td>輸入資料各欄位keys，未給或為空陣列時取opt.rows全部列之欄位聯集(依首次出現之順序)</td>
+        <td>輸入資料各欄位keys，為列物件之字面鍵名(含「.」者不解析為巢狀路徑)，與物件內建成員同名(例如'constructor')者同一般欄位，未給或為空陣列時取opt.rows全部列之欄位聯集：欄名為整數者依數值由小到大排在最前，其餘依首次出現之順序；要指定順序者給opt.keys</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]。儲存格一律顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot</td>
+        <td>輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]，載入時逐列各自複製，其後之編輯不影響所給之資料列，數列為同一物件者亦互不影響。儲存格一律顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot</td>
     </tr><tr>
         <td><code>opt.kpHead</code></td>
         <td>Object</td>
@@ -1069,7 +1127,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之是否固定於左側物件，預設各key值為false</td>
+        <td>輸入key對應head之是否固定於左側物件，為物件(含空物件)時複寫組件fixIds，預設各key值為false</td>
     </tr><tr>
         <td><code>opt.defHeadFilter</code></td>
         <td>Boolean</td>
@@ -1087,13 +1145,13 @@
         <td>String</td>
         <td><code>'num'</code></td>
         <td>No</td>
-        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'、'set'，預設為'num'</td>
+        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值於console提示並使用預設，預設為'num'</td>
     </tr><tr>
         <td><code>opt.kpHeadFilterType</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'、'set'，預設各key值為'num'</td>
+        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值於console提示並採用opt.defHeadFilterType，預設{}</td>
     </tr><tr>
         <td><code>opt.defHeadDrag</code></td>
         <td>Boolean</td>
@@ -1111,7 +1169,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head與key的各列是否使用核選方塊物件，預設各key值為false</td>
+        <td>輸入key對應head與key的各列是否使用核選方塊物件，為物件(含空物件)時複寫組件checkId，編輯與顯示模式皆有作用，預設各key值為false</td>
     </tr><tr>
         <td><code>opt.kpHeadFocusHighlight</code></td>
         <td>Object</td>
@@ -1123,7 +1181,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head是否隱藏物件，預設各key值為false</td>
+        <td>輸入key對應head是否隱藏物件，為物件(含空物件)時複寫組件hideIds，預設各key值為false；以w-aggrid-vue之showKeys方法改變顯示之欄後，隱藏之欄與opt.keys之內容皆未變者，其後之設定變更保留showKeys之結果</td>
     </tr><tr>
         <td><code>opt.kpRowStyle</code></td>
         <td>Object</td>
@@ -1135,7 +1193,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false</td>
+        <td>輸入key對應col之是否能拖曳排序物件，只在可編輯(見editable)時有作用，拖曳後之列序為save回傳之列序，表頭過濾或排序生效時不可拖曳，預設各key值為false</td>
     </tr><tr>
         <td><code>opt.genRowsPinnTop</code></td>
         <td>function</td>
@@ -1159,25 +1217,25 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col span之物件，可設定各key欄之col span，預設各key值為undefined</td>
+        <td>輸入key對應col span之物件，各key值為函數，簽名為(value, key, row, params)，回傳該儲存格合併之欄數，須為1以上之整數或其數字字串，其餘視為1(不合併)，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.defHeadMinWidth</code></td>
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最小寬度數字，預設為null</td>
+        <td>輸入cell預設最小寬度數字，單位為px，為0以上之有限數值或其數字字串，其餘視為未給，預設為null</td>
     </tr><tr>
         <td><code>opt.defHeadMaxWidth</code></td>
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最大寬度數字，預設為null</td>
+        <td>輸入cell預設最大寬度數字，單位為px，為0以上之有限數值或其數字字串，其餘視為未給，預設為null</td>
     </tr><tr>
         <td><code>opt.kpHeadWidth</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之寬度物件，預設各key值為undefined</td>
+        <td>輸入key對應cell之寬度物件，單位為px，各值為0以上之有限數值或其數字字串，其餘視為未給，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.defCellAlignH</code></td>
         <td>String</td>
@@ -1195,13 +1253,13 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入cell預設之是否可編輯布林值，給予時複寫組件editable，預設為false</td>
+        <td>輸入是否可編輯布林值，為布林值時複寫組件editable(所及之範圍見editable)，預設同組件editable</td>
     </tr><tr>
         <td><code>opt.kpCellEditable</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之是否可編輯物件，預設各key值為defCellEditable</td>
+        <td>輸入key對應cell之是否可編輯物件，只控制各欄之儲存格而不影響選單等其他部分，各key值可為布林值，或簽名為(params)=>boolean之函數(params同ag-grid之EditableCallbackParams)逐列判斷，預設各key值為實際可否編輯(見editable)</td>
     </tr><tr>
         <td><code>opt.kpCellFormat</code></td>
         <td>Object</td>
@@ -1243,7 +1301,7 @@
         <td>function</td>
         <td><code>function(){}</code></td>
         <td>No</td>
-        <td>輸入row checked之觸發事件，需使用kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，預設為function(){}</td>
+        <td>輸入row checked之觸發事件，需使用checkId或kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，有勾選而換表時傳入空陣列，預設為function(){}</td>
     </tr><tr>
         <td><code>opt.rowMouseEnter</code></td>
         <td>function</td>
@@ -1287,11 +1345,41 @@
         <td>No</td>
         <td>輸入cell mouseleave之觸發事件，預設為function(){}</td>
     </tr><tr>
+        <td><code>opt.rowDragEnter</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入開始拖曳列之觸發事件，需使用kpRowDrag，傳入(ind, -1, row)，ind為被拖曳之列之列序，row為被拖曳之整列，預設為function(){}</td>
+    </tr><tr>
+        <td><code>opt.rowDragMove</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入拖曳列移動時之觸發事件，傳入(indFrom, indTo, row)，indFrom為開始拖曳時之列序，indTo為當下之列序，預設為function(){}</td>
+    </tr><tr>
+        <td><code>opt.rowDragEnd</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入於表格內放開被拖曳列之觸發事件，傳入(indFrom, indTo, row, rows)，rows為依opt.keys提取之新列序數據副本，就地修改不影響表格，預設為function(){}</td>
+    </tr><tr>
+        <td><code>opt.rowDragLeave</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入被拖曳列離開表格之觸發事件，傳入同rowDragEnd，預設為function(){}</td>
+    </tr><tr>
+        <td><code>opt.rowDragChange</code></td>
+        <td>function</td>
+        <td><code>function(){}</code></td>
+        <td>No</td>
+        <td>輸入拖曳排序寫回表格後之觸發事件，於rowDragEnd或rowDragLeave之後觸發，傳入同rowDragEnd，rows為寫回後之列序，被拖曳之列已不在表格者不觸發，預設為function(){}</td>
+    </tr><tr>
         <td><code>opt.filterChange</code></td>
         <td>function</td>
         <td><code>function(){}</code></td>
         <td>No</td>
-        <td>輸入filter change之觸發事件，於掛載時與表頭過濾變更時各觸發1次，傳入{ from, filterall, flts, isFilter }，isFilter為是否過濾中(組件據此顯示下載過濾後數據按鈕)，其餘鍵值見w-aggrid-vue之opt.filterChange，預設為function(){}</td>
+        <td>輸入filter change之觸發事件，於掛載時與表頭過濾變更時各觸發1次，過濾中換成無欄位而不顯示之表時亦觸發1次，傳入{ from, filterall, flts, isFilter }，isFilter為是否過濾中(組件據此顯示下載過濾後數據按鈕)，其餘鍵值見w-aggrid-vue之opt.filterChange，預設為function(){}</td>
     </tr><tr>
         <td><code>opt.autoFitColumn</code></td>
         <td>Boolean</td>
@@ -1303,7 +1391,31 @@
         <td>String</td>
         <td><code>'en'</code></td>
         <td>No</td>
-        <td>輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，預設同組件language</td>
+        <td>輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，有效時複寫組件language，預設同組件language</td>
+    </tr><tr>
+        <td><code>opt.localeText</code></td>
+        <td>Object</td>
+        <td><code>{}</code></td>
+        <td>No</td>
+        <td>輸入覆寫表格文字之字典物件，鍵同ag-grid之locale鍵(例如'noRowsToShow'、'filterOoo'，另有'noRowsToShowFiltered')，值為字串(可為空字串)，未給之鍵採用language之內建文字；字串原樣使用，不代入ag-grid之${variable}佔位；非物件時於console提示並視為未給，值非字串之鍵略過並於console提示，預設{}</td>
+    </tr><tr>
+        <td><code>opt.showOverlayWhenFilteredEmpty</code></td>
+        <td>Boolean</td>
+        <td><code>true</code></td>
+        <td>No</td>
+        <td>輸入有數據列而過濾後無任何列可顯示時，是否顯示提示文字布林值，文字為localeText之'noRowsToShowFiltered'；數據本身為空時顯示者為'noRowsToShow'，不受此限；非布林值時於console提示並使用預設，預設為true</td>
+    </tr><tr>
+        <td><code>opt.logDetail</code></td>
+        <td>Boolean</td>
+        <td><code>false</code></td>
+        <td>No</td>
+        <td>輸入是否於console輸出表格診斷訊息(無效選項之提示、非預期之內部錯誤等)之細節布林值，預設只輸出固定詞彙、鍵名、值之形狀與錯誤類別，不含所給之值與錯誤訊息原文，須恰為true才輸出遮罩後之細節，預設為false</td>
+    </tr><tr>
+        <td><code>opt.funLog</code></td>
+        <td>function</td>
+        <td><code>null</code></td>
+        <td>No</td>
+        <td>輸入表格診斷訊息之輸出函數，格式為(label, safe, detail)=>{}，label為固定詞彙之訊息，safe為安全摘要物件，detail為遮罩後之細節(有細節之訊息才有)；給予時表格之診斷訊息皆只交給它而不寫console(logDetail不作用)，不含本組件自行記錄之錯誤，預設為null</td>
     </tr><tr>
         <td><code>opt.beforeAddRow</code></td>
         <td>function</td>
@@ -1315,7 +1427,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
+        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇；直接呼叫組件uploadData並給予有效之模式引數者，以引數為準)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
     </tr><tr>
         <td><code>opt.modifyDataWhenSave</code></td>
         <td>function</td>
@@ -1354,10 +1466,6 @@
     </tr>
     </thead>
     <tbody><tr>
-        <td><code>save</code></td>
-        <td>Object</td>
-        <td>指調用組件的method，無輸入，會回傳當前的name、description、rows與修改前的nameTemp、descriptionTemp、rowsTemp所構成的物件，無法儲存時回傳{ err }</td>
-    </tr><tr>
         <td><code>success</code></td>
         <td>String</td>
         <td>當新增數據、上傳數據、下載數據成功時觸發，回傳對應成功訊息字串</td>
@@ -1473,7 +1581,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 29 2026 18:19:42 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 31 2026 00:25:39 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
