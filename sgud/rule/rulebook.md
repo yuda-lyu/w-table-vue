@@ -18,20 +18,21 @@
 ## R02 換表之重建判定須比對 `opt.keys`;其餘設定改變時只更新設定,不重建
 
 - **規則**:`src/components/WTableEdit.vue` 之 `changeParamsForTable` 以深度比較分兩層判定:
-  1. `opt.rows`、`opt.keys`、`hideIds`、`fixIds`、`checkId`、`editable` 任一改變時,呼叫 `genOpt` 重建,表格數據與修改前之值(`rowsTemp`)換為新的 `opt.rows`,未存之修改不保留.
+  1. `opt.rows`、`opt.keys`、`hideIds`、`fixIds`、`checkId`、`editable` 任一改變時,呼叫 `genOpt` 重建,表格數據與修改前之值(`rowsTemp`)換為新的 `opt.rows`,未存之修改不保留.`opt.rows`、`opt.keys` 之 `null` 與未給(`undefined`、沒有該鍵)視為相同,於讀取處即轉為 `undefined` 再比對;空陣列與兩者不同,照常重建.
   2. 只有其餘設定(`opt` 之其他鍵含 `kpHead`、`language`,以及未給 `opt.keys` 時之欄序)改變時,以 `genUseOpt` 就目前之數據列重組設定,保留未存之編輯、增刪與勾選.
 - 比較設定時函數一律視為相同:使用端於模板內寫函數者,每次重繪皆為新函數.故**只換函數**而其他設定不變者不更新;`beforeAddRow`、`modifyDataWhenSave`、`rowChecked`、`filterChange`、`optForUploadData` 於執行時才由當下之 `opt` 取用,不受此限.
 - **勾選與過濾狀態**:不得留到新表.
   - 重建時 `genOpt` 即清空 `rowsSelect`:ag-grid 亦清空勾選,但 `rowChecked([])` 之通知較晚,期間按刪除會以前一張表之列序刪除新表之列.通知由 ag-grid 之事件發出,不另發.
   - `isFilter` 由 ag-grid 之 `filterChange` 維持:同欄之表頭過濾於換數據後仍有效,故不自行歸零;欄位改變而過濾消失時 ag-grid 自會通知.
-  - 換成無欄位而不顯示之表時表格被移除,不再有任何通知:由 `default` 清除兩者,原有勾選或過濾者以 `opt.rowChecked([])`、`opt.filterChange({ from: 'heads', filterall: '', flts: [], isFilter: false })` 各通知一次.`default` 可能於繪製中執行,故延至下一次更新後才通知,屆時元件已銷毀者不通知.
+  - 換成無欄位而不顯示之表時表格被移除,不再有任何通知:由 `default` 清除兩者,原有勾選或過濾者以 `opt.rowChecked([])`、`opt.filterChange({ from: 'heads', filterall: '', flts: [], isFilter: false })` 各通知一次.`default` 可能於繪製中執行,故延至下一次更新後才通知,屆時元件已銷毀者不通知.所用之回呼與是否通知,於移除當下自當時之 `opt` 取定,通知時不再讀 `vo.opt`:其間可能已換入另一張表,新表之回呼不得收到前一張表之通知.
   - 只更新設定(第 2 層)時兩者不變.
 - **換表之識別**:重建與清空時 `rowsTemp` 恆為新參照,只更新設定時不變;非同步之操作(`uploadData`)以此判定期間是否已換表,已換表或元件已銷毀者不得寫入.
-- **why**:①由空表換成另一張空表時 `rows` 深度相等,不比對 `keys` 就不會重建(2026-10-06 修正).②重建會覆蓋編輯中之數據,只改設定時不得重建.③原只更新 `kpHead`,其餘設定改變時沿用舊值,例如上傳之表頭對照改了仍寫入舊欄位;上傳處理期間換表,前一張表之上傳寫入新表(2026-12-27 修正).④原於換成無欄位之表後,`isFilter` 殘留,其後換入之新表仍顯示下載過濾後數據鈕(2026-12-30 修正).
+- **why**:①由空表換成另一張空表時 `rows` 深度相等,不比對 `keys` 就不會重建(2026-10-06 修正).②重建會覆蓋編輯中之數據,只改設定時不得重建.③原只更新 `kpHead`,其餘設定改變時沿用舊值,例如上傳之表頭對照改了仍寫入舊欄位;上傳處理期間換表,前一張表之上傳寫入新表(2026-12-27 修正).④原於換成無欄位之表後,`isFilter` 殘留,其後換入之新表仍顯示下載過濾後數據鈕(2026-12-30 修正).⑤使用端以 `cond ? […] : null` 組 `opt` 時,`null` 與未給間之切換不是換表,重建即失去未存之編輯(2027-01-01 修正).
 - **名稱與說明**:`name`、`description` 任一改變時,資訊區兩者一併重設(`changeParamsForInfor`).不分開重設:換成名稱相同而說明不同之另一張表時,前一張表未存之名稱會留到新表.
 - **站點全集**:`changeParamsForTable` 1 處、非同步寫入 1 處(`uploadData`) ⇒ 已套.盤點:`git grep -n "rows, hideIds, fixIds, checkId, editable, optKeys" -- src`(應 1 筆)、`git grep -nE "vo\.(paramsTemp|settingsTemp) =" -- src`(應 3 筆)、`git grep -nE "async|\.then\(" -- src/components`(應 2 筆,皆於 `uploadData`)、`git grep -nE "vo\.(rowsSelect|isFilter) = " -- src/components`(應 7 筆:`default` 2、`rowChecked` 與 `filterChange` 之包裝各 1、`genOpt` 1、`removeRows` 1、`uploadData` 1).
 - **元件已銷毀**:非同步完成後之成功與失敗分支皆先判斷 `_isDestroyed`,已銷毀者不改狀態、不發事件、不輸出訊息.盤點:`git grep -n "_isDestroyed" -- src/components`(應 4 筆:`default` 之通知、`uploadData` 之寫入前、成功、失敗).
-- **對應測試**:`test/unit-tableEdit.test.mjs` ST1～ST5、UP2～UP4、UP9、UP10、TB1～TB4;`test/e2e-tableData.test.mjs` ED11(空表換成另一張空表時欄位重建)、ED12(只改 `kpHead`;換 `rows` 時重建)、ED15(只改其他設定)、ED16(上傳期間換表)、ED22、ED23(換表後之勾選與過濾狀態).
+- **延後執行者**:`$nextTick` 內不讀 `vo.opt`.盤點:`git grep -n "nextTick(" -- src/components`(應 2 筆:`default` 之通知,已套;`addRow` 之捲動,不讀 `opt`,不適用)、`git grep -n "?? undefined" -- src/components`(應 2 筆:`opt.rows`、`opt.keys`).
+- **對應測試**:`test/unit-tableEdit.test.mjs` ST1～ST6、UP2～UP4、UP9、UP10、TB1～TB5;`test/e2e-tableData.test.mjs` ED11(空表換成另一張空表時欄位重建)、ED12(只改 `kpHead`;換 `rows` 時重建)、ED15(只改其他設定)、ED16(上傳期間換表)、ED22、ED23(換表後之勾選與過濾狀態)、ED29(`null` 與未給間切換)、ED30(移除與換表於同一批更新)、ED31(只移除).
 
 ## R03 使用端回呼之回傳值,於本元件使用前先檢查;不合約定者不變動數據,並以約定之出口回報
 

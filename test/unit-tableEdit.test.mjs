@@ -258,6 +258,36 @@ describe('unit-tableEdit', function() {
             assert.deepEqual([vm.save().rows, vm.save().rowsTemp], [[{ a: 9, b: 'z' }], [{ a: 9, b: 'z' }]])
         })
 
+        it('ST6[紅] opt.keys、opt.rows 於未給、undefined 與 null 間切換時不重建, 未存之編輯、新增列與勾選仍在; 由 null 換成空陣列時重建', function() {
+            let rows = [{ a: 1, b: 'x' }, { a: 2, b: 'y' }]
+            for (let [key, base, ans] of [
+                ['keys', { rows }, rows],
+                ['rows', { keys: ['a', 'b'] }, []],
+            ]) {
+                let { vm } = create({ checkId: 'a', opt: { ...base } })
+                vm.addRow()
+                vm.useOpt.rows[0].b = 'edited'
+                vm.useOpt.rowChecked([{ rowInd: 0 }])
+                let { useOpt, rowsTemp } = vm
+                let saved = vm.save().rows
+                assert.deepEqual([saved[0].b, saved.length], ['edited', key === 'keys' ? 3 : 2], key)
+                for (let [step, o] of [
+                    ['未給 → null', { [key]: null }],
+                    ['null → 未給', {}],
+                    ['未給 → undefined', { [key]: undefined }],
+                    ['undefined → null', { [key]: null }],
+                ]) {
+                    vm.opt = { ...base, ...o }
+                    vm._render()
+                    assert.ok(vm.useOpt === useOpt && vm.rowsTemp === rowsTemp, `${key}: ${step}`)
+                    assert.deepEqual([vm.save().rows, vm.rowsSelect], [saved, [{ rowInd: 0 }]], `${key}: ${step}`)
+                }
+                vm.opt = { ...base, [key]: [] }
+                vm._render()
+                assert.deepEqual([vm.save().rows, vm.rowsSelect], [ans, []], `${key}: null → 空陣列`)
+            }
+        })
+
     })
 
     describe('uploadData(替身表格, 依 w-aggrid-vue 之約定: 取 beforeUpload 之結果後寫入當下之 opt.rows)', function() {
@@ -767,6 +797,45 @@ describe('unit-tableEdit', function() {
             d.vm.$destroy()
             await d.vm.$nextTick()
             assert.deepEqual(d.cb, [], '已銷毀')
+        })
+
+        it('TB5[紅] 表格移除後、通知前又換入另一張表或改動回呼時, 只通知移除當下 opt 所給之回呼, this 為該 opt; 其時未給回呼者不通知', async function() {
+            let on = (log, me) => ({
+                rowChecked: function(rs) {
+                    log.push(['rowChecked', rs])
+                    me.push(this)
+                },
+                filterChange: function(m) {
+                    log.push(['filterChange', m])
+                    me.push(this)
+                },
+            })
+            for (let [name, hasCb, next] of [
+                ['換入有欄位之表', true, (vm, fs) => {
+                    vm.opt = genOpt(fs)
+                }],
+                ['換入另一張無欄位之表', true, (vm, fs) => {
+                    vm.opt = { rows: [], kpHead: {}, ...fs }
+                }],
+                ['就地改動該 opt 之回呼', true, (vm, fs) => {
+                    Object.assign(vm.opt, fs)
+                }],
+                ['移除當下未給回呼', false, (vm, fs) => {
+                    vm.opt = genOpt(fs)
+                }],
+            ]) {
+                let { vm, cb } = mk()
+                let [log, me, logNext, meNext] = [[], [], [], []]
+                let optRemove = { rows: [], ...(hasCb ? on(log, me) : {}) }
+                vm.opt = optRemove
+                vm._render()
+                assert.ok(vm.useOpt === null, name)
+                next(vm, on(logNext, meNext))
+                vm._render()
+                await vm.$nextTick()
+                assert.deepEqual([log, logNext, cb], [hasCb ? MSGS : [], [], []], name)
+                assert.ok(me.every((v) => v === optRemove), name)
+            }
         })
 
     })

@@ -553,6 +553,77 @@ describe('e2e-tableData', function() {
         assertClean(ctx)
     })
 
+    it('ED29[紅] R02: opt.keys 於未給與 null 間切換時, 未存之編輯與勾選仍在; 由 null 換成空陣列時以 opt.rows 重建', async function() {
+        await mountTable(ctx, (rows) => ({
+            props: { name: 'N0', editable: true, checkId: 'id', opt: { kpHeadFilterType: { id: 'text', name: 'text' }, rows } },
+        }), ROWS)
+        let page = ctx.page
+        await editCell(page, 0, 'name', 'edited')
+        await cell(page, 1, 'id').locator('input[type="checkbox"]').click()
+        await menuButton(page, 'remove').waitFor({ state: 'visible' })
+        //同時換名稱, 以輸入框顯示新名稱為新屬性已送達並繪製之證據
+        let change = async (name, keys) => {
+            await setProps(page, (p, a) => {
+                let { keys, ...o } = p.opt
+                p.opt = a.has ? { ...o, keys: a.keys } : o
+                p.name = a.name
+            }, { name, has: keys !== undefined, keys })
+            await waitUntilExist(page, `名稱為 ${name}`, (v) => document.querySelector('#t input[placeholder="Please enter data name"]').value === v, { arg: name })
+            await waitGridIdle(page, { minCells: 1, stableMs: 300 })
+        }
+        for (let [name, keys] of [['N1', null], ['N2', undefined], ['N3', null]]) {
+            await change(name, keys)
+            assert.deepEqual([(await tableRows(page)).map((r) => r.name), await menuButton(page, 'remove').count()], [['edited', 'banana', 'cherry'], 1], name)
+        }
+        let r = await clickSave(page)
+        assert.deepEqual([r.rows, r.rowsTemp], [[{ ...ROWS[0], name: 'edited' }, ROWS[1], ROWS[2]], ROWS])
+        await change('N4', [])
+        assert.deepEqual([(await tableRows(page)).map((r) => r.name), await menuButton(page, 'remove').count()], [['apple', 'banana', 'cherry'], 0])
+        assertClean(ctx)
+    })
+
+    it('ED30[紅] R02: 移除表格與換入另一張表於同一批更新內時, 移除之通知只送到移除當下之回呼, 換入之表只收到掛載時之 filterChange', async function() {
+        let page = await mountState()
+        await setProps(page, (p) => {
+            let on = (who) => ({
+                rowChecked: (rs) => window.__cb.push([who, 'rowChecked', rs.length]),
+                filterChange: (m) => window.__cb.push([who, 'filterChange', m.isFilter]),
+            })
+            //使用端之監看晚於表格建立, 故於同一批更新內、表格移除後才執行
+            let stop = window.__vm.$watch('props.opt', () => {
+                stop()
+                window.__cb.push(['表格已移除', !document.querySelector('#t .ag-root-wrapper')])
+                p.opt = { keys: ['id'], rows: [{ id: 's1' }], ...on('換入') }
+            })
+            p.opt = { rows: [], ...on('移除') }
+        })
+        await waitRowCount(page, 1)
+        await waitUntilExist(page, '換入之表掛載時之通知', () => window.__cb.some((c) => c[0] === '換入' && c[1] === 'filterChange'))
+        await waitGridIdle(page, { minCells: 1, stableMs: 500 })
+        let cb = await takeCb(page)
+        assert.deepEqual([cb.filter((c) => c[0] !== '換入'), cb.filter((c) => c[0] === '換入')], [
+            [['表格已移除', true], ['移除', 'rowChecked', 0], ['移除', 'filterChange', false]],
+            [['換入', 'filterChange', false]],
+        ])
+        assert.deepEqual(await buttons(page), [0, 0])
+        assertClean(ctx)
+    })
+
+    it('ED31[對照] R02: 只移除表格時, 通知送到移除當下 opt 所給之回呼各一次, 不送到前一張表者', async function() {
+        let page = await mountState()
+        await setProps(page, (p) => {
+            p.opt = {
+                rows: [],
+                rowChecked: (rs) => window.__cb.push(['移除', 'rowChecked', rs.length]),
+                filterChange: (m) => window.__cb.push(['移除', 'filterChange', m.isFilter]),
+            }
+        })
+        await waitUntilExist(page, '表格移除', () => !document.querySelector('#t .ag-root-wrapper'))
+        await waitUntilExist(page, '過濾解除之通知', () => window.__cb.some((c) => c[1] === 'filterChange'))
+        assert.deepEqual(await takeCb(page), [['移除', 'rowChecked', 0], ['移除', 'filterChange', false]])
+        assertClean(ctx)
+    })
+
     it('ED24[紅] R08: 欄位與物件內建成員同名時, 排序、顯示、編輯、新增、上傳與存檔皆如同一般欄位', async function() {
         await mountTable(ctx, (json) => ({
             props: {

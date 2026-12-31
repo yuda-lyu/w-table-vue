@@ -445,7 +445,7 @@ function getContentHeight(ele) {
  * @vue-prop {Object} [opt.kpHeadWidth={}] 輸入key對應cell之寬度物件，單位為px，各值為0以上之有限數值或其數字字串，其餘視為未給，預設各key值為undefined
  * @vue-prop {String} [opt.defCellAlignH='center'] 輸入cell預設之左右對齊字串，預設為'center'
  * @vue-prop {Object} [opt.kpCellAlignH={}] 輸入key對應cell之左右對齊字串物件，預設各key值為defCellAlignH
- * @vue-prop {Boolean} [opt.defCellEditable=false] 輸入是否可編輯布林值，為布林值時複寫組件editable(所及之範圍見editable)，預設同組件editable
+ * @vue-prop {Boolean} [opt.defCellEditable=editable] 輸入是否可編輯布林值，為布林值時複寫組件editable(所及之範圍見editable)，預設同組件editable
  * @vue-prop {Object} [opt.kpCellEditable={}] 輸入key對應cell之是否可編輯物件，只控制各欄之儲存格而不影響選單等其他部分，各key值可為布林值，或簽名為(params)=>boolean之函數(params同ag-grid之EditableCallbackParams)逐列判斷，預設各key值為實際可否編輯(見editable)
  * @vue-prop {Object} [opt.kpCellFormat={}] 輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串(顯示為文字，不解析為HTML)，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串(欄位id除外，為自動產生之識別碼)，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined
  * @vue-prop {Object} [opt.kpConvertKeysWhenUploadData={}] 輸入上傳Excel檔案時將檔案表頭名稱轉為欄位key之對照物件，例如{ '製造商': 'make' }，於opt.optForUploadData.beforeUpload之前套用，轉換後與檔案既有表頭同名時依欄序後者覆蓋，預設{}
@@ -468,7 +468,7 @@ function getContentHeight(ele) {
  * @vue-prop {Function} [opt.rowDragChange=function(){}] 輸入拖曳排序寫回表格後之觸發事件，於rowDragEnd或rowDragLeave之後觸發，傳入同rowDragEnd，rows為寫回後之列序，被拖曳之列已不在表格者不觸發，預設為function(){}
  * @vue-prop {Function} [opt.filterChange=function(){}] 輸入filter change之觸發事件，於掛載時與表頭過濾變更時各觸發1次，過濾中換成無欄位而不顯示之表時亦觸發1次，傳入{ from, filterall, flts, isFilter }，isFilter為是否過濾中(組件據此顯示下載過濾後數據按鈕)，其餘鍵值見w-aggrid-vue之opt.filterChange，預設為function(){}
  * @vue-prop {Boolean} [opt.autoFitColumn=false] 輸入當表格尺寸變更時自動調整欄寬布林值，預設false
- * @vue-prop {String} [opt.language='en'] 輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，有效時複寫組件language，預設同組件language
+ * @vue-prop {String} [opt.language=language] 輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，有效時複寫組件language，預設同組件language
  * @vue-prop {Object} [opt.localeText={}] 輸入覆寫表格文字之字典物件，鍵同ag-grid之locale鍵(例如'noRowsToShow'、'filterOoo'，另有'noRowsToShowFiltered')，值為字串(可為空字串)，未給之鍵採用language之內建文字；字串原樣使用，不代入ag-grid之${variable}佔位；非物件時於console提示並視為未給，值非字串之鍵略過並於console提示，預設{}
  * @vue-prop {Boolean} [opt.showOverlayWhenFilteredEmpty=true] 輸入有數據列而過濾後無任何列可顯示時，是否顯示提示文字布林值，文字為localeText之'noRowsToShowFiltered'；數據本身為空時顯示者為'noRowsToShow'，不受此限；非布林值時於console提示並使用預設，預設為true
  * @vue-prop {Boolean} [opt.logDetail=false] 輸入是否於console輸出表格診斷訊息(無效選項之提示、非預期之內部錯誤等)之細節布林值，預設只輸出固定詞彙、鍵名、值之形狀與錯誤類別，不含所給之值與錯誤訊息原文，須恰為true才輸出遮罩後之細節，預設為false
@@ -762,15 +762,15 @@ export default {
 
             let vo = this
 
-            //for trigger, rows通常是undefined變更為有效數據, 此時會驅動
-            let rows = get(vo, 'opt.rows')
+            //for trigger, rows通常是undefined變更為有效數據, 此時會驅動; null同未給(undefined), 於兩者間切換不算換表, optKeys亦同
+            let rows = get(vo, 'opt.rows') ?? undefined
             let hideIds = vo.hideIds
             let fixIds = vo.fixIds
             let checkId = vo.checkId
             let editable = vo.editable
 
             //optKeys, 換表時(例如由空表換成另一張空表)rows可能深度相等, 須另比對keys才會重建, 否則欄位與表頭沿用前表
-            let optKeys = get(vo, 'opt.keys')
+            let optKeys = get(vo, 'opt.keys') ?? undefined
 
             //settings, 數據列以外之設定, 僅此類變更時不重建(重建會以opt.rows覆蓋編輯中之數據), 改於下方只更新設定
             let settings = { ...vo.opt, rows: null, keys: vo.useKeys, languageOfCmp: vo.language }
@@ -1010,18 +1010,20 @@ export default {
             let vo = this
 
             //表格隨之移除而不再發出事件, 原有勾選或過濾者以既有之回呼通知使用端; 本函數可能於render內執行, 故延後通知
-            let hasSelect = size(vo.rowsSelect) > 0
-            let isFilter = vo.isFilter
-            if (hasSelect || isFilter) {
+            //回呼與是否通知皆於此時取定, 通知前可能已換入另一張表, 不得再讀vo.opt
+            let opt = vo.opt
+            let rowChecked = size(vo.rowsSelect) > 0 ? get(opt, 'rowChecked') : null
+            let filterChange = vo.isFilter ? get(opt, 'filterChange') : null
+            if (isfun(rowChecked) || isfun(filterChange)) {
                 vo.$nextTick(() => {
                     if (vo._isDestroyed) {
                         return
                     }
-                    if (hasSelect && isfun(get(vo.opt, 'rowChecked'))) {
-                        vo.opt.rowChecked([])
+                    if (isfun(rowChecked)) {
+                        rowChecked.call(opt, [])
                     }
-                    if (isFilter && isfun(get(vo.opt, 'filterChange'))) {
-                        vo.opt.filterChange({ from: 'heads', filterall: '', flts: [], isFilter: false })
+                    if (isfun(filterChange)) {
+                        filterChange.call(opt, { from: 'heads', filterall: '', flts: [], isFilter: false })
                     }
                 })
             }

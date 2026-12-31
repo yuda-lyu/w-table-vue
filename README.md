@@ -171,6 +171,11 @@ export default {
 
 ## Breaking changes
 
+版本晚於 1.0.118:
+
+- **`opt.rows`、`opt.keys` 之 `null` 視同未給**:於 `null` 與未給(`undefined` 或沒有該鍵)之間切換時不重建表格,未存之編輯、增刪與勾選皆保留.空陣列與未給不同,兩者間切換時以 `opt.rows` 重建.
+- **表格因換成無欄位之表而移除時,通知只送到移除當下之 `opt` 所給之回呼**:`rowChecked([])` 與 `filterChange({ …, isFilter: false })` 不會送到其後換入之表之回呼;移除當下之 `opt` 未給回呼者不通知.
+
 版本晚於 1.0.117:
 
 - **可否編輯為單一之值**:`opt.defCellEditable` 為布林值時以其為準,否則取 `editable`.儲存格、選單按鈕、資訊區輸入框、`checkId` 之核選欄與列拖曳皆依此值.原只有儲存格依 `opt.defCellEditable`,其餘依 `editable`;兩者給不同值者畫面會改變:
