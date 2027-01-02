@@ -666,6 +666,121 @@ describe('e2e-tableData', function() {
         assertClean(ctx)
     })
 
+    //froms, 掛載時加上 opt.rowsChange 之表格所記錄之 [列數, from], 取出後清空; w-aggrid-vue 未給第 2 引數者為 null
+    let mountFroms = async () => {
+        await mountTable(ctx, (rows) => {
+            window.__froms = []
+            return {
+                props: {
+                    name: 'N0',
+                    editable: true,
+                    checkId: 'id',
+                    opt: {
+                        keys: ['id', 'name', 'qty'],
+                        rows,
+                        rowsChange: (rs, msg) => window.__froms.push([rs.length, msg ? msg.from : null]),
+                        optForUploadData: { uploadMode: 'append' },
+                    },
+                },
+            }
+        }, ROWS)
+        return ctx.page
+    }
+    //takeFroms, 取出並清空 rowsChange 各次之紀錄; 事件延後送達, 故先等到至少 n 次, 再等表格靜止以涵蓋多出之觸發
+    let takeFroms = async (page, n = 0) => {
+        if (n > 0) {
+            await waitUntilExist(page, `rowsChange 觸發 ${n} 次`, (k) => window.__froms.length >= k, { arg: n })
+        }
+        await waitGridIdle(page, { minCells: 1, stableMs: 300 })
+        return page.evaluate(() => window.__froms.splice(0))
+    }
+
+    it('ED32[紅] R11: 新增列之 rowsChange 以 from 為 insert、刪除勾選列以 delete 各觸發一次; 新增後同一次更新內換入數據者只觸發一次且不為 insert', async function() {
+        let page = await mountFroms()
+        assert.deepEqual(await takeFroms(page), [], '初次載入不觸發')
+        await clickMenu(page, 'add')
+        await waitRowCount(page, 4)
+        assert.deepEqual(await takeFroms(page, 1), [[4, 'insert']])
+        await cell(page, 1, 'id').locator('input[type="checkbox"]').click()
+        await menuButton(page, 'remove').waitFor({ state: 'visible' })
+        await clickMenu(page, 'remove')
+        await waitRowCount(page, 3)
+        assert.deepEqual(await takeFroms(page, 1), [[3, 'delete']])
+
+        //同一次更新內新增並換入
+        await page.evaluate(() => {
+            window.__vm.$refs.t.addRow()
+            window.__vm.props.opt = { ...window.__vm.props.opt, rows: [{ id: 's1', name: 'fig', qty: 8 }] }
+        })
+        await waitRowCount(page, 1)
+        let r = await takeFroms(page, 1)
+        assert.deepEqual([r.length, r[0][0], r[0][1] ?? 'load'], [1, 1, 'load'])
+
+        //換入後隨即新增(不同次更新): 依序各觸發一次
+        await page.evaluate(async () => {
+            window.__vm.props.opt = { ...window.__vm.props.opt, rows: [{ id: 't1', name: 'g1', qty: 1 }, { id: 't2', name: 'g2', qty: 2 }] }
+            await window.__vm.$nextTick()
+            window.__vm.$refs.t.addRow()
+        })
+        await waitRowCount(page, 3)
+        assert.deepEqual((await takeFroms(page, 2)).map((v) => v[1] ?? 'load'), ['load', 'insert'])
+
+        //新增後隨即換入(不同次更新)
+        await page.evaluate(async () => {
+            window.__vm.$refs.t.addRow()
+            await window.__vm.$nextTick()
+            window.__vm.props.opt = { ...window.__vm.props.opt, rows: [{ id: 'u1', name: 'h1', qty: 1 }] }
+        })
+        await waitRowCount(page, 1)
+        assert.deepEqual((await takeFroms(page, 2)).map((v) => v[1] ?? 'load'), ['insert', 'load'])
+        assertClean(ctx)
+    })
+
+    it('ED33[對照] R11: 編輯、上傳、換入數據之 from 同 w-aggrid-vue; 切換欄位顯示不觸發', async function() {
+        let page = await mountFroms()
+        await editCell(page, 0, 'name', 'avocado')
+        let r = await takeFroms(page, 1)
+        if (r.length === 1 && r[0][1] === null) {
+            this.skip() //w-aggrid-vue 2.1.110 以前不給第 2 引數
+        }
+        assert.deepEqual(r, [[3, 'edit']])
+        await uploadFile(page, [{ id: 'u1', name: 'uploaded', qty: 1 }])
+        await waitRowCount(page, 4)
+        assert.deepEqual(await takeFroms(page, 1), [[4, 'upload']])
+        await setProps(page, (p) => {
+            p.opt = { ...p.opt, kpHeadHide: { qty: true } }
+        })
+        await waitUntilExist(page, '隱藏欄', () => !document.querySelector('#t .ag-header-row-column .ag-header-cell[col-id="qty"]'))
+        await waitGridIdle(page, { minCells: 1, stableMs: 300 })
+        assert.deepEqual(await takeFroms(page), [])
+        await setProps(page, (p) => {
+            p.opt = { ...p.opt, rows: [{ id: 's1', name: 'fig', qty: 8 }] }
+        })
+        await waitRowCount(page, 1)
+        assert.deepEqual(await takeFroms(page, 1), [[1, 'load']])
+        assertClean(ctx)
+    })
+
+    it('ED34[紅] R10: opt.debug 為 true 時, 下載之屬性無效者提示一次而不含所給之值, 檔案照常以預設下載; 未給 opt.debug 者不提示', async function() {
+        //w-aggrid-vue 之提示以 console.warn 輸出; 屬性之型別不符另有 Vue 開發版之警告, 故只取 w-aggrid-vue 者
+        let page = await mount({ props: { kpColumnFormatWhenDownload: 'CANARY' } })
+        let hints = () => ctx.logs.filter((m) => m.text.startsWith('[w-aggrid-vue downloadData]')).map((m) => [m.type, m.text])
+        let ans = { data: [['id', 'name', 'qty'], ['r1', 'apple', '20'], ['r2', 'banana', '5'], ['r3', 'cherry', '30']], cols: {} }
+        assert.deepEqual(await downloadFile(page, 'download'), ans)
+        assert.deepEqual(hints(), [])
+        await setProps(page, (p) => {
+            p.opt = { ...p.opt, debug: true }
+        })
+        assert.deepEqual(await downloadFile(page, 'download'), ans)
+        let r = hints()
+        assert.equal(r.length, 1, JSON.stringify(r))
+        assert.equal(r[0][0], 'warning')
+        assert.match(r[0][1], /^\[w-aggrid-vue downloadData\] invalid opt\.kpColumnFormat: must be .+, using default .+$/)
+        assert.ok(!r[0][1].includes('CANARY'))
+        await downloadFile(page, 'download')
+        assert.equal(hints().length, 1, '同一原因只提示一次')
+    })
+
     it('ED26[紅] R10: 下載檔名含「.」而未以 .xlsx 結尾時補 .xlsx; 已為 .xlsx 結尾(不分大小寫)者不變', async function() {
         let page = await mount({ props: { fileNameWhenDownload: '2026.12' } })
         for (let [name, ans] of [['2026.12', '2026.12.xlsx'], ['report', 'report.xlsx'], ['A.XLSX', 'A.XLSX']]) {

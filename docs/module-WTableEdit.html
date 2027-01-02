@@ -177,7 +177,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>Boolean</td>
         <td><code>true</code></td>
         <td>No</td>
-        <td>輸入下載Excel檔案時是否依opt.kpCellFormat格式化各欄值布林值，true時下載內容與畫面一致(有格式化函數之欄為格式化後字串)，false時下載原值，無opt.kpCellFormat時無作用，對應w-aggrid-vue之downloadData與downloadDisplayData之useFormat，預設為true</td>
+        <td>輸入下載Excel檔案時是否依opt.kpCellFormat格式化各欄值布林值，true時下載內容與畫面一致(有格式化函數之欄為格式化後字串)，false時下載原值，無opt.kpCellFormat時無作用，對應w-aggrid-vue之downloadData與downloadDisplayData之useFormat，預設為true；下載之各屬性無效時使用預設，opt.debug為true時提示</td>
     </tr><tr>
         <td><code>kpColumnFormatWhenDownload</code></td>
         <td>Object</td>
@@ -273,7 +273,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>String</td>
         <td><code>'can not add row'</code></td>
         <td>No</td>
-        <td>輸入無法新增數據事件訊息字串，例如opt.beforeAddRow拋錯(原因記錄於console)，此時不變動表格數據，預設'can not add row'</td>
+        <td>輸入無法新增數據事件訊息字串，例如opt.beforeAddRow拋錯(原因由opt.funLog或opt.logDetail取得)，此時不變動表格數據，預設'can not add row'</td>
     </tr><tr>
         <td><code>errorMsgFromRemoveRow</code></td>
         <td>String</td>
@@ -291,7 +291,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>String</td>
         <td><code>'can not upload data'</code></td>
         <td>No</td>
-        <td>輸入無法上傳數據事件訊息字串，例如非Excel檔案、指定之sheet不存在、opt.optForUploadData.beforeUpload拋錯或回傳不合約定(原因記錄於console)，此時不變動表格數據，預設'can not upload data'</td>
+        <td>輸入無法上傳數據事件訊息字串，例如非Excel檔案、指定之sheet不存在、opt.optForUploadData.beforeUpload拋錯或回傳不合約定(原因由opt.funLog或opt.logDetail取得)，此時不變動表格數據，預設'can not upload data'</td>
     </tr><tr>
         <td><code>errorMsgFromUploadEmptyData</code></td>
         <td>String</td>
@@ -309,7 +309,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>String</td>
         <td><code>'can not download data'</code></td>
         <td>No</td>
-        <td>輸入無法下載檔案事件訊息字串，例如移除後無任何欄位、下載掛鉤回傳不合約定或拋錯(原因記錄於console)，此時不產生檔案，預設'can not download data'</td>
+        <td>輸入無法下載檔案事件訊息字串，例如移除後無任何欄位、下載掛鉤回傳不合約定或拋錯(原因由opt.funLog或opt.logDetail取得)，此時不產生檔案，預設'can not download data'</td>
     </tr><tr>
         <td><code>errorMsgFromNoName</code></td>
         <td>String</td>
@@ -429,13 +429,13 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>String</td>
         <td><code>'num'</code></td>
         <td>No</td>
-        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值於console提示並使用預設，預設為'num'</td>
+        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值使用預設(opt.debug為true時提示)，預設為'num'</td>
     </tr><tr>
         <td><code>opt.kpHeadFilterType</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值於console提示並採用opt.defHeadFilterType，預設{}</td>
+        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值亦採用opt.defHeadFilterType(opt.debug為true時提示)，預設{}</td>
     </tr><tr>
         <td><code>opt.defHeadDrag</code></td>
         <td>Boolean</td>
@@ -471,7 +471,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，預設各key值為undefined</td>
+        <td>輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，任一函數拋錯時該列不套用任何樣式(其餘各列照常)，並於console以error層級說明，同一份設定只說明一次，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.kpRowDrag</code></td>
         <td>Object</td>
@@ -483,13 +483,13 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置頂rows函數，輸入為表內全部數據，預設為null</td>
+        <td>輸入產生置頂rows函數，輸入為表內全部數據，回傳置頂列陣列，拋錯或回傳非陣列時視為沒有置頂列，表格其餘照常顯示，並於console以error層級說明，同一份設定只說明一次，預設為null</td>
     </tr><tr>
         <td><code>opt.genRowsPinnBottom</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置底rows函數，輸入為表內全部數據，預設為null</td>
+        <td>輸入產生置底rows函數，輸入為表內全部數據，回傳置底列陣列，拋錯或回傳非陣列時之處置同opt.genRowsPinnTop，預設為null</td>
     </tr><tr>
         <td><code>opt.kpColStyle</code></td>
         <td>Object</td>
@@ -549,19 +549,19 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串(顯示為文字，不解析為HTML)，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串(欄位id除外，為自動產生之識別碼)，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined</td>
+        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串(顯示為文字，不解析為HTML)，回傳null或undefined代表不格式化維持原值；函數拋錯時該格顯示原值，並於console以error層級說明，同一份設定只說明一次(下載時拋錯則觸發error事件且不產生檔案)；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串(欄位id除外，為自動產生之識別碼)，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.kpConvertKeysWhenUploadData</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入上傳Excel檔案時將檔案表頭名稱轉為欄位key之對照物件，例如{ '製造商': 'make' }，於opt.optForUploadData.beforeUpload之前套用，轉換後與檔案既有表頭同名時依欄序後者覆蓋，預設{}</td>
+        <td>輸入上傳Excel檔案時將檔案表頭名稱轉為欄位key之對照物件，例如{ '製造商': 'make' }，於opt.optForUploadData.beforeUpload之前套用，值為null、undefined者表頭名不轉換，轉換後與檔案既有表頭同名時依欄序後者覆蓋；檔案內重複之表頭取第一欄：讀取時第2欄起依序改名為'<表頭>_1'、'<表頭>_2'(與其他表頭同名者序號續增)後才比對本物件，預設{}</td>
     </tr><tr>
         <td><code>opt.rowsChange</code></td>
         <td>function</td>
         <td><code>function(){}</code></td>
         <td>No</td>
-        <td>輸入rows change之觸發事件，預設為function(){}</td>
+        <td>輸入rows change之觸發事件，傳入(rows, { from })，rows為表內全部數據之列陣列，from為引發該次觸發之動作：'load'為使用端換入數據(換opt、換opt.rows)，'insert'為新增列，'delete'為刪除勾選列，'edit'為編輯儲存格，'paste'為貼上，'upload'為上傳，'rowDrag'為列拖曳寫回；'load'只表示該次觸發不是在表格內改變數據所致，不代表數據與載入時相同；同一次畫面更新內既增刪列又換入數據者只觸發一次，以實際載入表格之數據為準；其餘規則見w-aggrid-vue之opt.rowsChange，預設為function(){}</td>
     </tr><tr>
         <td><code>opt.rowClick</code></td>
         <td>function</td>
@@ -585,7 +585,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>function</td>
         <td><code>function(){}</code></td>
         <td>No</td>
-        <td>輸入row checked之觸發事件，需使用checkId或kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，有勾選而換表時傳入空陣列，預設為function(){}</td>
+        <td>輸入row checked之觸發事件，需使用checkId或kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，有勾選而換表時傳入空陣列，該次呼叫晚於畫面更新，預設為function(){}</td>
     </tr><tr>
         <td><code>opt.rowMouseEnter</code></td>
         <td>function</td>
@@ -681,37 +681,43 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入覆寫表格文字之字典物件，鍵同ag-grid之locale鍵(例如'noRowsToShow'、'filterOoo'，另有'noRowsToShowFiltered')，值為字串(可為空字串)，未給之鍵採用language之內建文字；字串原樣使用，不代入ag-grid之${variable}佔位；非物件時於console提示並視為未給，值非字串之鍵略過並於console提示，預設{}</td>
+        <td>輸入覆寫表格文字之字典物件，鍵同ag-grid之locale鍵(例如'noRowsToShow'、'filterOoo'，另有'noRowsToShowFiltered')，值為字串(可為空字串)，未給之鍵採用language之內建文字；字串原樣使用，不代入ag-grid之${variable}佔位；非物件時視為未給，值非字串之鍵略過(兩者皆於opt.debug為true時提示)，預設{}</td>
     </tr><tr>
         <td><code>opt.showOverlayWhenFilteredEmpty</code></td>
         <td>Boolean</td>
         <td><code>true</code></td>
         <td>No</td>
-        <td>輸入有數據列而過濾後無任何列可顯示時，是否顯示提示文字布林值，文字為localeText之'noRowsToShowFiltered'；數據本身為空時顯示者為'noRowsToShow'，不受此限；非布林值時於console提示並使用預設，預設為true</td>
+        <td>輸入有數據列而過濾後無任何列可顯示時，是否顯示提示文字布林值，文字為localeText之'noRowsToShowFiltered'；數據本身為空時顯示者為'noRowsToShow'，不受此限；非布林值時使用預設(opt.debug為true時提示)，預設為true</td>
+    </tr><tr>
+        <td><code>opt.debug</code></td>
+        <td>Boolean</td>
+        <td><code>false</code></td>
+        <td>No</td>
+        <td>輸入是否提示無效之選項布林值，恰為true時，opt、下載之各屬性(sheetNameWhenDownload除外)與opt.optForUploadData有給予但無效者由w-aggrid-vue提示，不含所給之值，同一鍵同一原因於頁面載入期間只提示一次，提示內之鍵名為w-aggrid-vue者(例如useCellFormatWhenDownload為useFormat)；交給opt.funLog，未給予時以console.warn輸出，預設為false</td>
     </tr><tr>
         <td><code>opt.logDetail</code></td>
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否於console輸出表格診斷訊息(無效選項之提示、非預期之內部錯誤等)之細節布林值，預設只輸出固定詞彙、鍵名、值之形狀與錯誤類別，不含所給之值與錯誤訊息原文，須恰為true才輸出遮罩後之細節，預設為false</td>
+        <td>輸入是否於console輸出診斷訊息(使用端函數拋錯、新增列、上傳、下載失敗與非預期之內部錯誤等)之細節布林值，預設只輸出固定詞彙、鍵名、值之形狀與錯誤類別，不含所給之值與錯誤訊息原文，須恰為true才輸出遮罩後之細節，預設為false</td>
     </tr><tr>
         <td><code>opt.funLog</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入表格診斷訊息之輸出函數，格式為(label, safe, detail)=>{}，label為固定詞彙之訊息，safe為安全摘要物件，detail為遮罩後之細節(有細節之訊息才有)；給予時表格之診斷訊息皆只交給它而不寫console(logDetail不作用)，不含本組件自行記錄之錯誤，預設為null</td>
+        <td>輸入診斷訊息之輸出函數，格式為(label, safe, detail)=>{}，label為固定詞彙之訊息，safe為安全摘要物件，detail為遮罩後之細節(例如原錯誤，有細節之訊息才有)；給予時表格與本組件之診斷訊息皆只交給它而不寫console(logDetail不作用)，預設為null</td>
     </tr><tr>
         <td><code>opt.beforeAddRow</code></td>
         <td>function</td>
         <td>-</td>
         <td>No</td>
-        <td>輸入編輯模式新增數據前之修改新列事件，輸入newRow，須同步回傳newRow(不支援Promise)且為有內容之物件，回傳不合約定(例如忘記回傳)時不插入新列並觸發error事件(固定文字'invalid opt.beforeAddRow: must return an object')，函數拋錯時不插入新列並觸發error事件(errorMsgFromAddRow，原因記錄於console)，預設為undefined，newRow之各欄為空字串而id為自動產生之識別碼</td>
+        <td>輸入編輯模式新增數據前之修改新列事件，輸入newRow，須同步回傳newRow(不支援Promise)且為有內容之物件，回傳不合約定(例如忘記回傳)時不插入新列並觸發error事件(固定文字'invalid opt.beforeAddRow: must return an object')，函數拋錯時不插入新列並觸發error事件(errorMsgFromAddRow，原因由opt.funLog或opt.logDetail取得)，預設為undefined，newRow之各欄為空字串而id為自動產生之識別碼</td>
     </tr><tr>
         <td><code>opt.optForUploadData</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇；直接呼叫組件uploadData並給予有效之模式引數者，以引數為準)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
+        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇；直接呼叫組件uploadData並給予有效之模式引數者，以引數為準)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，debug與funLog同opt.debug與opt.funLog而只作用於上傳(未給者採opt.debug與opt.funLog)，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
     </tr><tr>
         <td><code>opt.modifyDataWhenSave</code></td>
         <td>function</td>
@@ -893,7 +899,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>Boolean</td>
         <td><code>true</code></td>
         <td>No</td>
-        <td>輸入下載Excel檔案時是否依opt.kpCellFormat格式化各欄值布林值，true時下載內容與畫面一致(有格式化函數之欄為格式化後字串)，false時下載原值，無opt.kpCellFormat時無作用，對應w-aggrid-vue之downloadData與downloadDisplayData之useFormat，預設為true</td>
+        <td>輸入下載Excel檔案時是否依opt.kpCellFormat格式化各欄值布林值，true時下載內容與畫面一致(有格式化函數之欄為格式化後字串)，false時下載原值，無opt.kpCellFormat時無作用，對應w-aggrid-vue之downloadData與downloadDisplayData之useFormat，預設為true；下載之各屬性無效時使用預設，opt.debug為true時提示</td>
     </tr><tr>
         <td><code>kpColumnFormatWhenDownload</code></td>
         <td>Object</td>
@@ -989,7 +995,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>String</td>
         <td><code>'can not add row'</code></td>
         <td>No</td>
-        <td>輸入無法新增數據事件訊息字串，例如opt.beforeAddRow拋錯(原因記錄於console)，此時不變動表格數據，預設'can not add row'</td>
+        <td>輸入無法新增數據事件訊息字串，例如opt.beforeAddRow拋錯(原因由opt.funLog或opt.logDetail取得)，此時不變動表格數據，預設'can not add row'</td>
     </tr><tr>
         <td><code>errorMsgFromRemoveRow</code></td>
         <td>String</td>
@@ -1007,7 +1013,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>String</td>
         <td><code>'can not upload data'</code></td>
         <td>No</td>
-        <td>輸入無法上傳數據事件訊息字串，例如非Excel檔案、指定之sheet不存在、opt.optForUploadData.beforeUpload拋錯或回傳不合約定(原因記錄於console)，此時不變動表格數據，預設'can not upload data'</td>
+        <td>輸入無法上傳數據事件訊息字串，例如非Excel檔案、指定之sheet不存在、opt.optForUploadData.beforeUpload拋錯或回傳不合約定(原因由opt.funLog或opt.logDetail取得)，此時不變動表格數據，預設'can not upload data'</td>
     </tr><tr>
         <td><code>errorMsgFromUploadEmptyData</code></td>
         <td>String</td>
@@ -1025,7 +1031,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>String</td>
         <td><code>'can not download data'</code></td>
         <td>No</td>
-        <td>輸入無法下載檔案事件訊息字串，例如移除後無任何欄位、下載掛鉤回傳不合約定或拋錯(原因記錄於console)，此時不產生檔案，預設'can not download data'</td>
+        <td>輸入無法下載檔案事件訊息字串，例如移除後無任何欄位、下載掛鉤回傳不合約定或拋錯(原因由opt.funLog或opt.logDetail取得)，此時不產生檔案，預設'can not download data'</td>
     </tr><tr>
         <td><code>errorMsgFromNoName</code></td>
         <td>String</td>
@@ -1145,13 +1151,13 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>String</td>
         <td><code>'num'</code></td>
         <td>No</td>
-        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值於console提示並使用預設，預設為'num'</td>
+        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值使用預設(opt.debug為true時提示)，預設為'num'</td>
     </tr><tr>
         <td><code>opt.kpHeadFilterType</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值於console提示並採用opt.defHeadFilterType，預設{}</td>
+        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值亦採用opt.defHeadFilterType(opt.debug為true時提示)，預設{}</td>
     </tr><tr>
         <td><code>opt.defHeadDrag</code></td>
         <td>Boolean</td>
@@ -1187,7 +1193,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，預設各key值為undefined</td>
+        <td>輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，任一函數拋錯時該列不套用任何樣式(其餘各列照常)，並於console以error層級說明，同一份設定只說明一次，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.kpRowDrag</code></td>
         <td>Object</td>
@@ -1199,13 +1205,13 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置頂rows函數，輸入為表內全部數據，預設為null</td>
+        <td>輸入產生置頂rows函數，輸入為表內全部數據，回傳置頂列陣列，拋錯或回傳非陣列時視為沒有置頂列，表格其餘照常顯示，並於console以error層級說明，同一份設定只說明一次，預設為null</td>
     </tr><tr>
         <td><code>opt.genRowsPinnBottom</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置底rows函數，輸入為表內全部數據，預設為null</td>
+        <td>輸入產生置底rows函數，輸入為表內全部數據，回傳置底列陣列，拋錯或回傳非陣列時之處置同opt.genRowsPinnTop，預設為null</td>
     </tr><tr>
         <td><code>opt.kpColStyle</code></td>
         <td>Object</td>
@@ -1265,19 +1271,19 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串(顯示為文字，不解析為HTML)，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串(欄位id除外，為自動產生之識別碼)，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined</td>
+        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串(顯示為文字，不解析為HTML)，回傳null或undefined代表不格式化維持原值；函數拋錯時該格顯示原值，並於console以error層級說明，同一份設定只說明一次(下載時拋錯則觸發error事件且不產生檔案)；所有原值(含null、undefined、空字串)皆原樣傳入，編輯模式新增列之各欄為空字串(欄位id除外，為自動產生之識別碼)，故函數內須自行處理空值(如回傳null)；作用於顯示與下載(下載時row同為該列完整數據、params為null，可由組件useCellFormatWhenDownload關閉)，排序、過濾、編輯與save回傳之rows仍為原值；與cell-render slot可並用，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.kpConvertKeysWhenUploadData</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入上傳Excel檔案時將檔案表頭名稱轉為欄位key之對照物件，例如{ '製造商': 'make' }，於opt.optForUploadData.beforeUpload之前套用，轉換後與檔案既有表頭同名時依欄序後者覆蓋，預設{}</td>
+        <td>輸入上傳Excel檔案時將檔案表頭名稱轉為欄位key之對照物件，例如{ '製造商': 'make' }，於opt.optForUploadData.beforeUpload之前套用，值為null、undefined者表頭名不轉換，轉換後與檔案既有表頭同名時依欄序後者覆蓋；檔案內重複之表頭取第一欄：讀取時第2欄起依序改名為'<表頭>_1'、'<表頭>_2'(與其他表頭同名者序號續增)後才比對本物件，預設{}</td>
     </tr><tr>
         <td><code>opt.rowsChange</code></td>
         <td>function</td>
         <td><code>function(){}</code></td>
         <td>No</td>
-        <td>輸入rows change之觸發事件，預設為function(){}</td>
+        <td>輸入rows change之觸發事件，傳入(rows, { from })，rows為表內全部數據之列陣列，from為引發該次觸發之動作：'load'為使用端換入數據(換opt、換opt.rows)，'insert'為新增列，'delete'為刪除勾選列，'edit'為編輯儲存格，'paste'為貼上，'upload'為上傳，'rowDrag'為列拖曳寫回；'load'只表示該次觸發不是在表格內改變數據所致，不代表數據與載入時相同；同一次畫面更新內既增刪列又換入數據者只觸發一次，以實際載入表格之數據為準；其餘規則見w-aggrid-vue之opt.rowsChange，預設為function(){}</td>
     </tr><tr>
         <td><code>opt.rowClick</code></td>
         <td>function</td>
@@ -1301,7 +1307,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>function</td>
         <td><code>function(){}</code></td>
         <td>No</td>
-        <td>輸入row checked之觸發事件，需使用checkId或kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，有勾選而換表時傳入空陣列，預設為function(){}</td>
+        <td>輸入row checked之觸發事件，需使用checkId或kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，有勾選而換表時傳入空陣列，該次呼叫晚於畫面更新，預設為function(){}</td>
     </tr><tr>
         <td><code>opt.rowMouseEnter</code></td>
         <td>function</td>
@@ -1397,37 +1403,43 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入覆寫表格文字之字典物件，鍵同ag-grid之locale鍵(例如'noRowsToShow'、'filterOoo'，另有'noRowsToShowFiltered')，值為字串(可為空字串)，未給之鍵採用language之內建文字；字串原樣使用，不代入ag-grid之${variable}佔位；非物件時於console提示並視為未給，值非字串之鍵略過並於console提示，預設{}</td>
+        <td>輸入覆寫表格文字之字典物件，鍵同ag-grid之locale鍵(例如'noRowsToShow'、'filterOoo'，另有'noRowsToShowFiltered')，值為字串(可為空字串)，未給之鍵採用language之內建文字；字串原樣使用，不代入ag-grid之${variable}佔位；非物件時視為未給，值非字串之鍵略過(兩者皆於opt.debug為true時提示)，預設{}</td>
     </tr><tr>
         <td><code>opt.showOverlayWhenFilteredEmpty</code></td>
         <td>Boolean</td>
         <td><code>true</code></td>
         <td>No</td>
-        <td>輸入有數據列而過濾後無任何列可顯示時，是否顯示提示文字布林值，文字為localeText之'noRowsToShowFiltered'；數據本身為空時顯示者為'noRowsToShow'，不受此限；非布林值時於console提示並使用預設，預設為true</td>
+        <td>輸入有數據列而過濾後無任何列可顯示時，是否顯示提示文字布林值，文字為localeText之'noRowsToShowFiltered'；數據本身為空時顯示者為'noRowsToShow'，不受此限；非布林值時使用預設(opt.debug為true時提示)，預設為true</td>
+    </tr><tr>
+        <td><code>opt.debug</code></td>
+        <td>Boolean</td>
+        <td><code>false</code></td>
+        <td>No</td>
+        <td>輸入是否提示無效之選項布林值，恰為true時，opt、下載之各屬性(sheetNameWhenDownload除外)與opt.optForUploadData有給予但無效者由w-aggrid-vue提示，不含所給之值，同一鍵同一原因於頁面載入期間只提示一次，提示內之鍵名為w-aggrid-vue者(例如useCellFormatWhenDownload為useFormat)；交給opt.funLog，未給予時以console.warn輸出，預設為false</td>
     </tr><tr>
         <td><code>opt.logDetail</code></td>
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否於console輸出表格診斷訊息(無效選項之提示、非預期之內部錯誤等)之細節布林值，預設只輸出固定詞彙、鍵名、值之形狀與錯誤類別，不含所給之值與錯誤訊息原文，須恰為true才輸出遮罩後之細節，預設為false</td>
+        <td>輸入是否於console輸出診斷訊息(使用端函數拋錯、新增列、上傳、下載失敗與非預期之內部錯誤等)之細節布林值，預設只輸出固定詞彙、鍵名、值之形狀與錯誤類別，不含所給之值與錯誤訊息原文，須恰為true才輸出遮罩後之細節，預設為false</td>
     </tr><tr>
         <td><code>opt.funLog</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入表格診斷訊息之輸出函數，格式為(label, safe, detail)=>{}，label為固定詞彙之訊息，safe為安全摘要物件，detail為遮罩後之細節(有細節之訊息才有)；給予時表格之診斷訊息皆只交給它而不寫console(logDetail不作用)，不含本組件自行記錄之錯誤，預設為null</td>
+        <td>輸入診斷訊息之輸出函數，格式為(label, safe, detail)=>{}，label為固定詞彙之訊息，safe為安全摘要物件，detail為遮罩後之細節(例如原錯誤，有細節之訊息才有)；給予時表格與本組件之診斷訊息皆只交給它而不寫console(logDetail不作用)，預設為null</td>
     </tr><tr>
         <td><code>opt.beforeAddRow</code></td>
         <td>function</td>
         <td>-</td>
         <td>No</td>
-        <td>輸入編輯模式新增數據前之修改新列事件，輸入newRow，須同步回傳newRow(不支援Promise)且為有內容之物件，回傳不合約定(例如忘記回傳)時不插入新列並觸發error事件(固定文字'invalid opt.beforeAddRow: must return an object')，函數拋錯時不插入新列並觸發error事件(errorMsgFromAddRow，原因記錄於console)，預設為undefined，newRow之各欄為空字串而id為自動產生之識別碼</td>
+        <td>輸入編輯模式新增數據前之修改新列事件，輸入newRow，須同步回傳newRow(不支援Promise)且為有內容之物件，回傳不合約定(例如忘記回傳)時不插入新列並觸發error事件(固定文字'invalid opt.beforeAddRow: must return an object')，函數拋錯時不插入新列並觸發error事件(errorMsgFromAddRow，原因由opt.funLog或opt.logDetail取得)，預設為undefined，newRow之各欄為空字串而id為自動產生之識別碼</td>
     </tr><tr>
         <td><code>opt.optForUploadData</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇；直接呼叫組件uploadData並給予有效之模式引數者，以引數為準)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
+        <td>輸入呼叫組件uploadData上傳檔案時用的設定物件，內部調用wsemi的getDataFromExcelFileU8Arr讀取Excel檔案，物件可給予鍵值：uploadMode代表上傳模式字串(可選'replace'、'append'，有給予時點擊上傳按鈕不顯示模式選擇彈窗而直接開啟選檔視窗，未給予或非前述值時由彈窗選擇；直接呼叫組件uploadData並給予有效之模式引數者，以引數為準)，beforeUpload代表上傳前的處理數據函數(輸入讀取所得之數據陣列(已依opt.kpConvertKeysWhenUploadData轉換表頭)，回傳處理後之數據陣列或Promise，各列須為物件，未給予時自動去除於表格各欄位之值皆為空的無效數據；處理後無數據列或各列於表格欄位皆無值時觸發error事件(errorMsgFromUploadEmptyData)，拋錯或回傳非陣列等不合約定時觸發error事件(errorMsgFromUploadData)，皆不變動表格數據；選檔後至處理完成前已換表者，不寫入並觸發error事件(errorMsgFromUploadData))，debug與funLog同opt.debug與opt.funLog而只作用於上傳(未給者採opt.debug與opt.funLog)，parseSheetInd代表提取Excel檔案的第幾個sheet之非負整數或整數字串(依活頁簿分頁順序且含隱藏分頁，預設為0)，組件不會修改此物件，optForUploadData預設{}</td>
     </tr><tr>
         <td><code>opt.modifyDataWhenSave</code></td>
         <td>function</td>
@@ -1581,7 +1593,7 @@ uploadData(mode)：開啟選檔視窗上傳Excel檔案，mode為上傳模式字�
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Jan 01 2027 03:29:30 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Sat Jan 02 2027 08:57:53 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

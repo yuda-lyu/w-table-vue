@@ -1,5 +1,5 @@
 //WTableEdit 自身之計算、事件與回傳(不起瀏覽器, 子元件為替身)
-//規格: src/components/WTableEdit.vue 之 JSDoc 與 sgud/rule/rulebook.md R01～R05、R07～R10
+//規格: src/components/WTableEdit.vue 之 JSDoc 與 sgud/rule/rulebook.md R01～R05、R07～R11
 //案名標[紅]者以修正前之 src 會紅(加入該案時之前一版), 標[對照]者改前改後皆綠
 import fs from 'fs'
 import path from 'path'
@@ -43,6 +43,22 @@ describe('unit-tableEdit', function() {
         vm.$on('error', (msg) => ev.push(['error', msg]))
         vm._render()
         return { vm, ev }
+    }
+
+    //catchLogs, 執行 fn(可為非同步)期間所寫之 console.log、warn、error, 各為 [層級, ...引數]
+    let catchLogs = async (fn) => {
+        let logs = []
+        let org = { log: console.log, warn: console.warn, error: console.error }
+        for (let k of Object.keys(org)) {
+            console[k] = (...a) => logs.push([k, ...a])
+        }
+        try {
+            await fn()
+        }
+        finally {
+            Object.assign(console, org)
+        }
+        return logs
     }
 
     //genOpt, 兩欄兩列之 opt
@@ -442,7 +458,7 @@ describe('unit-tableEdit', function() {
             }
         })
 
-        it('AR2[紅] 拋錯時不插入、不外拋, 觸發 error 事件(errorMsgFromAddRow)並將原因記錄於 console', function() {
+        it('AR2[紅] 拋錯時不插入、不外拋, 觸發 error 事件(errorMsgFromAddRow)', async function() {
             let err = new Error('from callback')
             let { vm, ev } = create({
                 errorMsgFromAddRow: '不能新增',
@@ -452,18 +468,8 @@ describe('unit-tableEdit', function() {
                     }
                 })
             })
-            let logs = []
-            let log = console.log
-            console.log = (...a) => logs.push(a)
-            try {
-                vm.addRow()
-            }
-            finally {
-                console.log = log
-            }
+            await catchLogs(() => vm.addRow())
             assert.deepEqual(ev, [['error', '不能新增']])
-            assert.equal(logs.length, 1)
-            assert.equal(logs[0][0], err)
             assert.deepEqual(vm.save().rows, [{ a: 1, b: 'x' }, { a: 2, b: 'y' }])
         })
 
@@ -1017,16 +1023,270 @@ describe('unit-tableEdit', function() {
 
     })
 
-    describe('下載檔名(fileNameWhenDownload 之 JSDoc: 未以 .xlsx 結尾者補上)', function() {
+    describe('轉交 w-aggrid-vue 之引數(rulebook R10)', function() {
 
-        it('DL2[紅] 未以 .xlsx 結尾(不分大小寫)者補 .xlsx, 兩種下載皆同; 空字串與非字串原樣交由表格', function() {
-            for (let [name, ans] of [['a', 'a.xlsx'], ['a.b', 'a.b.xlsx'], ['2026.12', '2026.12.xlsx'], ['a.', 'a..xlsx'], ['a.xls', 'a.xls.xlsx'], ['axlsx', 'axlsx.xlsx'], ['a.xlsx', 'a.xlsx'], ['A.XLSX', 'A.XLSX'], ['a.xlsx.b', 'a.xlsx.b.xlsx'], ['', ''], [null, null], [undefined, 'data.xlsx']]) {
+        it('DL2[紅] 下載檔名原樣交由表格(補 .xlsx 由 w-aggrid-vue 處理, 存出之檔名見 e2e-tableData ED26), 兩種下載皆同', function() {
+            for (let [name, ans] of [['a', 'a'], ['a.b', 'a.b'], ['A.XLSX', 'A.XLSX'], ['', ''], [null, null], [undefined, 'data.xlsx']]) {
                 let { vm } = create({ fileNameWhenDownload: name, opt: genOpt() })
                 let got = []
                 vm.$refs = { cmp: { downloadData: (o) => got.push(o.fileName), downloadDisplayData: (o) => got.push(o.fileName) } }
                 vm.downloadData('raw')
                 vm.downloadData('display')
                 assert.deepEqual(got, [ans, ans], String(name))
+            }
+        })
+
+        it('DL3[紅] opt.debug 與 opt.funLog 交給兩種下載', function() {
+            let funLog = () => {}
+            for (let [o, ans] of [[{ debug: true, funLog }, [true, funLog]], [{ debug: false }, [false, undefined]], [{}, [undefined, undefined]]]) {
+                let { vm } = create({ opt: genOpt(o) })
+                let got = []
+                vm.$refs = { cmp: { downloadData: (o) => got.push([o.debug, o.funLog]), downloadDisplayData: (o) => got.push([o.debug, o.funLog]) } }
+                vm.downloadData('raw')
+                vm.downloadData('display')
+                assert.deepEqual(got, [ans, ans])
+            }
+        })
+
+        it('UP11[紅] opt.debug 與 opt.funLog 交給上傳; opt.optForUploadData 自給者以其為準(null 視為未給), 且不改寫該物件', async function() {
+            let f1 = () => {}
+            let f2 = () => {}
+            for (let [o, own, ans] of [
+                [{ debug: true, funLog: f1 }, undefined, [true, f1]],
+                [{ debug: true, funLog: f1 }, {}, [true, f1]],
+                [{ debug: true, funLog: f1 }, { debug: false, funLog: f2 }, [false, f2]],
+                [{ debug: true, funLog: f1 }, { debug: null, funLog: undefined }, [true, f1]],
+                [{}, { debug: true, funLog: f2 }, [true, f2]],
+                [{}, {}, [undefined, undefined]],
+            ]) {
+                let keep = own ? { ...own } : own
+                let { vm } = create({ opt: genOpt({ ...o, optForUploadData: own }) })
+                let got = []
+                vm.$refs = {
+                    cmp: {
+                        uploadData: async (o) => {
+                            got.push([o.debug, o.funLog])
+                        }
+                    }
+                }
+                vm.uploadData('replace')
+                await new Promise((resolve) => setTimeout(resolve, 5))
+                assert.deepEqual([got, own], [[ans], keep])
+            }
+        })
+
+    })
+
+    describe('診斷輸出(opt.logDetail、opt.funLog 之 JSDoc: 預設不含錯誤訊息原文, 原錯誤只由二者取得)', function() {
+
+        //SITES, 各出口: [說明, label, 摘要, 執行]; 執行收到 opt 之附加鍵, 於其內使所給之錯誤發生
+        let wait = () => new Promise((resolve) => setTimeout(resolve, 5))
+        let genErr = () => Object.assign(new TypeError('CANARY'), { code: 'ENOENT' })
+        const SITES = [
+            ['初始排序', '[w-table-vue] sorting rows by sortColIds failed, the item is skipped', {}, (o) => {
+                let r = create({
+                    opt: genOpt({ rows: [{ a: 1, b: 1 }, { a: 2, b: 2 }], ...o }),
+                    sortColIds: [() => {
+                        throw genErr()
+                    }, 'b'],
+                })
+                assert.deepEqual(r.vm.save().rows, [{ a: 1, b: 1 }, { a: 2, b: 2 }])
+            }],
+            ['新增列', '[w-table-vue] adding a row failed', {}, (o) => {
+                let { vm, ev } = create({
+                    opt: genOpt({
+                        beforeAddRow: () => {
+                            throw genErr()
+                        },
+                        ...o
+                    })
+                })
+                vm.addRow()
+                assert.deepEqual(ev, [['error', 'can not add row']])
+            }],
+            ['下載', '[w-table-vue] downloading data failed', {}, (o) => {
+                let { vm, ev } = create({ opt: genOpt(o) })
+                vm.$refs = {
+                    cmp: {
+                        downloadData: () => {
+                            throw genErr()
+                        }
+                    }
+                }
+                vm.downloadData('raw')
+                assert.deepEqual(ev, [['error', 'can not download data']])
+            }],
+            ['上傳, 使用端之 beforeUpload 拋錯', '[w-table-vue] uploading data failed', {}, async (o) => {
+                let { vm, ev } = create({
+                    opt: genOpt({
+                        optForUploadData: {
+                            beforeUpload: () => {
+                                throw Object.assign(genErr(), { msg: 'CANARY' })
+                            }
+                        },
+                        ...o
+                    })
+                })
+                vm.$refs = { cmp: { uploadData: (o) => o.beforeUpload([{ a: 1 }]) } }
+                vm.uploadData('replace')
+                await wait()
+                assert.deepEqual(ev, [['error', 'can not upload data']])
+            }],
+            ['上傳, 表格以代碼拒絕', '[w-table-vue] uploading data failed', { reason: 'can not read excel' }, async (o) => {
+                let { vm, ev } = create({ opt: genOpt(o) })
+                vm.$refs = { cmp: { uploadData: () => Promise.reject({ msg: 'can not read excel', err: genErr() }) } }
+                vm.uploadData('replace')
+                await wait()
+                assert.deepEqual(ev, [['error', 'can not upload data']])
+            }],
+        ]
+
+        it('DG1[紅] 預設: 只寫一則 console, 為固定文字與摘要(錯誤類別與代碼), 不含錯誤訊息原文', async function() {
+            for (let [name, label, extra, run] of SITES) {
+                let logs = await catchLogs(() => run({}))
+                let brief = extra.reason ? { errType: 'object' } : { errType: 'TypeError', errCode: 'ENOENT' }
+                assert.deepEqual(logs, [['log', label, { ...extra, ...brief }]], name)
+            }
+        })
+
+        it('DG2[紅] 給 opt.funLog: 只交給它一次, 第 3 引數為原錯誤; 不寫 console', async function() {
+            for (let [name, label, extra, run] of SITES) {
+                let got = []
+                let logs = await catchLogs(() => run({ funLog: (...a) => got.push(a) }))
+                assert.deepEqual(logs, [], name)
+                assert.equal(got.length, 1, name)
+                let [l, safe, detail] = got[0]
+                let err = extra.reason ? detail.err : detail
+                assert.deepEqual([l, safe.reason, err instanceof TypeError, err.message, err.code], [label, extra.reason, true, 'CANARY', 'ENOENT'], name)
+            }
+        })
+
+        it('DG3[紅] opt.logDetail 恰為 true: console 改印細節; 其他值同預設', async function() {
+            for (let [name, label, extra, run] of SITES) {
+                let logs = await catchLogs(() => run({ logDetail: true }))
+                let err = extra.reason ? logs[0][2].err : logs[0][2]
+                assert.deepEqual([logs.length, logs[0][1], err.message], [1, label, 'CANARY'], name)
+                logs = await catchLogs(() => run({ logDetail: 1 }))
+                assert.equal(logs[0][2].message, undefined, name)
+            }
+        })
+
+    })
+
+    describe('rowsChange 之 from(opt.rowsChange 之 JSDoc: 新增列為 insert, 刪除勾選列為 delete, 其餘同 w-aggrid-vue)', function() {
+
+        //setup, 表格以替身代之: dispatch 取當下已掛上之監聽函數(ag-grid 於發出當下排定接收者), 回傳之函數於其後送達, 並如 w-aggrid-vue 呼叫 rowsChange
+        let setup = (o = {}) => {
+            let got = []
+            let fns = new Set()
+            let st = { destroyed: false, nRemove: 0 }
+            let api = {
+                isDestroyed: () => st.destroyed,
+                ensureIndexVisible: () => {},
+                addEventListener: (type, f) => {
+                    assert.equal(type, 'rowDataUpdated')
+                    fns.add(f)
+                },
+                removeEventListener: (type, f) => {
+                    assert.equal(type, 'rowDataUpdated')
+                    st.nRemove++
+                    fns.delete(f)
+                },
+            }
+            let { vm, ev } = create({ opt: genOpt({ rowsChange: (rows, msg) => got.push([rows.length, msg]), ...o }) })
+            vm.$refs = { cmp: { getApi: () => api } }
+            let call = (msg) => vm.useOpt.rowsChange(vm.useOpt.rows, msg)
+            let dispatch = () => {
+                let arr = Array.from(fns)
+                return (...a) => {
+                    arr.forEach((f) => f())
+                    call(...(a.length > 0 ? a : [{ from: 'load' }]))
+                }
+            }
+            return { vm, ev, got, fns, st, call, dispatch }
+        }
+
+        it('RF1[紅] 新增列為 insert, 刪除勾選列為 delete, 各只作用於該次觸發; 監聽於更新後解除', async function() {
+            let t = setup()
+            t.vm.addRow()
+            let fire = t.dispatch()
+            await t.vm.$nextTick()
+            assert.equal(t.fns.size, 0)
+            fire()
+            t.call({ from: 'load' })
+            t.vm.rowsSelect = [{ rowInd: 0 }]
+            t.vm.removeRows()
+            fire = t.dispatch()
+            await t.vm.$nextTick()
+            fire()
+            t.call({ from: 'edit' })
+            assert.deepEqual(t.got, [[3, { from: 'insert' }], [3, { from: 'load' }], [2, { from: 'delete' }], [2, { from: 'edit' }]])
+            assert.equal(t.fns.size, 0)
+        })
+
+        it('RF2[紅] w-aggrid-vue 未給第 2 引數者, 新增與刪除列仍交出 from', async function() {
+            let t = setup()
+            t.vm.addRow()
+            let fire = t.dispatch()
+            await t.vm.$nextTick()
+            t.call()
+            fire(undefined)
+            assert.deepEqual(t.got, [[3, undefined], [3, { from: 'insert' }]])
+        })
+
+        it('RF3[紅] 同一次更新內: 先新增再刪除者為 delete; 新增後換入數據者為 load', async function() {
+            let t = setup()
+            t.vm.addRow()
+            t.vm.rowsSelect = [{ rowInd: 0 }]
+            t.vm.removeRows()
+            let fire = t.dispatch()
+            await t.vm.$nextTick()
+            fire()
+            t.vm.addRow()
+            t.vm.opt = { ...t.vm.opt, rows: [{ a: 9, b: 'z' }] }
+            t.vm._render()
+            fire = t.dispatch()
+            await t.vm.$nextTick()
+            fire()
+            assert.deepEqual(t.got, [[2, { from: 'delete' }], [1, { from: 'load' }]])
+        })
+
+        it('RF4[對照] 新增列之通知未引發 rowsChange 者, 不影響其後之觸發; 非 load 者原樣交出', async function() {
+            let t = setup()
+            t.vm.addRow()
+            let arr = Array.from(t.fns)
+            await t.vm.$nextTick()
+            arr.forEach((f) => f())
+            await Promise.resolve()
+            await Promise.resolve()
+            t.call({ from: 'load' })
+            arr.forEach((f) => f())
+            t.call({ from: 'paste' })
+            t.call({ from: 'load' })
+            assert.deepEqual(t.got.map((v) => v[1]), [{ from: 'load' }, { from: 'paste' }, { from: 'load' }])
+        })
+
+        it('RF5[紅] 表格不可用(未掛載、取不到 api)或於更新前已銷毀者, 新增與刪除列照常; 未給 opt.rowsChange 或給非函數者不拋錯', async function() {
+            let t = setup({ rowsChange: undefined })
+            t.vm.addRow()
+            t.st.destroyed = true
+            await t.vm.$nextTick()
+            assert.deepEqual([t.ev, t.st.nRemove], [[['success', 'add row successfully']], 0])
+            t.call({ from: 'load' })
+            for (let cmp of [undefined, {}, { getApi: () => null }, { getApi: () => undefined }]) {
+                let { vm, ev } = create({ opt: genOpt({ rowsChange: 'abc' }) })
+                vm.$refs = { cmp }
+                let n = 2
+                if (!cmp || !cmp.getApi) {
+                    vm.addRow()
+                    n++
+                }
+                vm.useOpt.rowsChange(vm.useOpt.rows, { from: 'load' })
+                vm.rowsSelect = [{ rowInd: 0 }]
+                vm.removeRows()
+                await vm.$nextTick()
+                assert.equal(vm.useOpt.rows.length, n - 1)
+                assert.equal(ev.filter((v) => v[0] === 'error').length, 0)
             }
         })
 

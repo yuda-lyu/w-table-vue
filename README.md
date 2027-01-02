@@ -26,7 +26,7 @@ A table component for vue(vue2).
 
 | 名稱 | 參數 | 說明 |
 | --- | --- | --- |
-| WTableEdit | [language], [enableInfor], [name], [description], [inforPaddingStyle], [enableMenu], [menuPaddingStyle], [menuBackgroundColor], [sortColIds], [hideIds], [fixIds], [checkId], [removeIdsWhenDownload], [funGetLtdtHookWhenDownload], [funGetMatHookWhenDownload], [useHeadWhenDownload], [useCellFormatWhenDownload], [kpColumnFormatWhenDownload], [fileNameWhenDownload], [sheetNameWhenDownload], [editable], [textLabelDataName], [textPlaceholderDataName], [textLabelDataDescription], [textPlaceholderDataDescription], [tooltipAddRow], [tooltipDeleteSelectedRows], [tooltipDownloadExcelFile], [tooltipDownloadExcelFileForDisplay], [tooltipDownloadExcelFileForHead], [tooltipUploadExcelFile], [successMsgFromAddRow], [errorMsgFromAddRow], [errorMsgFromRemoveRow], [successMsgFromUploadData], [errorMsgFromUploadData], [errorMsgFromUploadEmptyData], [successMsgFromDownloadData], [errorMsgFromDownloadData], [errorMsgFromNoName], [errorMsgFromNoData], [uploadModeTitle], [uploadModeTextForReplace], [uploadModeTextForAppend], [labelContentForUpload], [opt], [opt.keys], opt.rows, [opt.kpHead], [opt.defHeadAlignH], [opt.kpHeadAlignH], [opt.defHeadSort], [opt.kpHeadSort], [opt.defHeadSortMethod], [opt.kpHeadSortMethod], [opt.kpHeadFixLeft], [opt.defHeadFilter], [opt.kpHeadFilter], [opt.defHeadFilterType], [opt.kpHeadFilterType], [opt.defHeadDrag], [opt.kpHeadDrag], [opt.kpHeadCheckBox], [opt.kpHeadFocusHighlight], [opt.kpHeadHide], [opt.kpRowStyle], [opt.kpRowDrag], [opt.genRowsPinnTop], [opt.genRowsPinnBottom], [opt.kpColStyle], [opt.kpColSpan], [opt.defHeadMinWidth], [opt.defHeadMaxWidth], [opt.kpHeadWidth], [opt.defCellAlignH], [opt.kpCellAlignH], [opt.defCellEditable], [opt.kpCellEditable], [opt.kpCellFormat], [opt.kpConvertKeysWhenUploadData], [opt.rowsChange], [opt.rowClick], [opt.rowDbClick], [opt.rowChange], [opt.rowChecked], [opt.rowMouseEnter], [opt.rowMouseLeave], [opt.cellClick], [opt.cellDbClick], [opt.cellChange], [opt.cellMouseEnter], [opt.cellMouseLeave], [opt.rowDragEnter], [opt.rowDragMove], [opt.rowDragEnd], [opt.rowDragLeave], [opt.rowDragChange], [opt.filterChange], [opt.autoFitColumn], [opt.language], [opt.localeText], [opt.showOverlayWhenFilteredEmpty], [opt.logDetail], [opt.funLog], [opt.beforeAddRow], [opt.optForUploadData], [opt.modifyDataWhenSave], [opt.checkNoDataWhenSave], [cmpZIndex] | 可增刪列、編輯與Excel上傳下載之表格元件 事件:success、error |
+| WTableEdit | [language], [enableInfor], [name], [description], [inforPaddingStyle], [enableMenu], [menuPaddingStyle], [menuBackgroundColor], [sortColIds], [hideIds], [fixIds], [checkId], [removeIdsWhenDownload], [funGetLtdtHookWhenDownload], [funGetMatHookWhenDownload], [useHeadWhenDownload], [useCellFormatWhenDownload], [kpColumnFormatWhenDownload], [fileNameWhenDownload], [sheetNameWhenDownload], [editable], [textLabelDataName], [textPlaceholderDataName], [textLabelDataDescription], [textPlaceholderDataDescription], [tooltipAddRow], [tooltipDeleteSelectedRows], [tooltipDownloadExcelFile], [tooltipDownloadExcelFileForDisplay], [tooltipDownloadExcelFileForHead], [tooltipUploadExcelFile], [successMsgFromAddRow], [errorMsgFromAddRow], [errorMsgFromRemoveRow], [successMsgFromUploadData], [errorMsgFromUploadData], [errorMsgFromUploadEmptyData], [successMsgFromDownloadData], [errorMsgFromDownloadData], [errorMsgFromNoName], [errorMsgFromNoData], [uploadModeTitle], [uploadModeTextForReplace], [uploadModeTextForAppend], [labelContentForUpload], [opt], [opt.keys], opt.rows, [opt.kpHead], [opt.defHeadAlignH], [opt.kpHeadAlignH], [opt.defHeadSort], [opt.kpHeadSort], [opt.defHeadSortMethod], [opt.kpHeadSortMethod], [opt.kpHeadFixLeft], [opt.defHeadFilter], [opt.kpHeadFilter], [opt.defHeadFilterType], [opt.kpHeadFilterType], [opt.defHeadDrag], [opt.kpHeadDrag], [opt.kpHeadCheckBox], [opt.kpHeadFocusHighlight], [opt.kpHeadHide], [opt.kpRowStyle], [opt.kpRowDrag], [opt.genRowsPinnTop], [opt.genRowsPinnBottom], [opt.kpColStyle], [opt.kpColSpan], [opt.defHeadMinWidth], [opt.defHeadMaxWidth], [opt.kpHeadWidth], [opt.defCellAlignH], [opt.kpCellAlignH], [opt.defCellEditable], [opt.kpCellEditable], [opt.kpCellFormat], [opt.kpConvertKeysWhenUploadData], [opt.rowsChange], [opt.rowClick], [opt.rowDbClick], [opt.rowChange], [opt.rowChecked], [opt.rowMouseEnter], [opt.rowMouseLeave], [opt.cellClick], [opt.cellDbClick], [opt.cellChange], [opt.cellMouseEnter], [opt.cellMouseLeave], [opt.rowDragEnter], [opt.rowDragMove], [opt.rowDragEnd], [opt.rowDragLeave], [opt.rowDragChange], [opt.filterChange], [opt.autoFitColumn], [opt.language], [opt.localeText], [opt.showOverlayWhenFilteredEmpty], [opt.debug], [opt.logDetail], [opt.funLog], [opt.beforeAddRow], [opt.optForUploadData], [opt.modifyDataWhenSave], [opt.checkNoDataWhenSave], [cmpZIndex] | 可增刪列、編輯與Excel上傳下載之表格元件 事件:success、error |
 
 <!-- wpt:api:end -->
 
@@ -170,6 +170,25 @@ export default {
 ```
 
 ## Breaking changes
+
+版本晚於 1.0.119:
+
+- **`opt.rowsChange` 多給第 2 引數 `{ from }`**,為引發該次觸發之動作;只用第 1 引數者不受影響,觸發之次數與時機不變:
+
+  | `from` | 動作 |
+  |---|---|
+  | `'load'` | 使用端換入數據(換 `opt`、換 `opt.rows`) |
+  | `'insert'` | 新增列 |
+  | `'delete'` | 刪除勾選列 |
+  | `'edit'` | 編輯儲存格 |
+  | `'paste'` | 貼上 |
+  | `'upload'` | 上傳 Excel(取代與附加) |
+  | `'rowDrag'` | 列拖曳 |
+
+  相依之 w-aggrid-vue 為 2.1.110 以前者,只有 `'insert'`、`'delete'` 兩種,其餘沒有第 2 引數.
+- **下載與上傳之無效選項於 `opt.debug` 為 `true` 時提示**:適用 `useHeadWhenDownload`、`useCellFormatWhenDownload`、`kpColumnFormatWhenDownload`、`fileNameWhenDownload`、三個 `funGet…WhenDownload` 與 `opt.optForUploadData`.`opt.optForUploadData` 自給 `debug`、`funLog` 者以其為準.原已給 `opt.debug` 者,主控台可能多出提示.
+- **失敗時主控台不再印出原錯誤**:初始排序、新增列、下載、上傳失敗時,只寫固定文字與摘要(錯誤類別與代碼),以 `[w-table-vue]` 起首.要取得原錯誤者給 `opt.funLog`(第 3 引數為原錯誤),或設 `opt.logDetail` 為 `true`.`error` 事件不變.
+- **上傳之檔案有同名表頭時取第一欄**:第二欄起讀為 `<表頭名>_1`、`<表頭名>_2`.原本由後者覆蓋前者.須搭配 wsemi 1.9.137 以上.
 
 版本晚於 1.0.118:
 

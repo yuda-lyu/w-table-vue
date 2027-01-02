@@ -11,3 +11,6 @@
 | 5 | 2026-12-30 | 自有套件 | w-aggrid-vue `opt.rowChecked` | 換數據、欄位、隱藏欄或固定欄時勾選立即清空,而 `rowChecked([])` 之通知晚一個 macrotask;使用端以 `rowChecked` 之內容作刪除對象者,其間之操作會用到前一張表之列.建議於換數據時同步通知,或於 JSDoc 寫明通知較晚、使用端換表時應自行清空 | w-aggrid-vue 2.1.109,真瀏覽器實測;`test/unit-tableEdit.test.mjs` TB1 |
 | 6 | 2026-12-30 | 自有套件 | w-package-tools-e2e | 「以兩份 umd 開啟 `test-html/` 全部頁面,逐頁執行同一組操作(編輯、勾選、刪除、新增、排序、過濾、下載、存檔),逐步比對畫面文字、版面與下載內容」為各元件套件升版、重構時之共同需要,本輪以臨時程式完成.建議抽提為共用函數:給頁面夾、兩份 umd 與操作函數,回傳逐頁逐步之差異 | 本輪比對 33 頁;各元件套件皆以 `w-package-tools` 產生同一結構之 `test-html/` |
 | 7 | 2026-12-31 | 處置 | 承接 #1～#6 | #1 收,由 wsemi 評估加選項;#2、#4、#5 收,由 w-aggrid-vue 下次改版處理;#3、#6 收,併入測試工具之共用函數評估(與其他 Vue 套件同批).本套件不需再動作,相依升版後可移除自行補 `.xlsx` 之一處 | 主控裁定 |
+| 8 | 2027-01-02 | 處置 | 承接 #2 | 已修:w-aggrid-vue 2.1.110 起 `kpCellFormat`、`kpRowStyle`、`genRowsPinnTop` 等回呼拋錯或回傳不合約定者,表格照常顯示並以固定文字提示選項名一次;`genRowsPinnBottom` 晚於 2.1.110 起同此.`kpHeadSortMethod` 忘記回傳時仍靜默不排序,未處理 | w-aggrid-vue 之 README〈Breaking changes〉;以本套件掛載其晚於 2.1.110 之原始碼實測 |
+| 9 | 2027-01-02 | 處置 | 承接 #4 | 已修:w-aggrid-vue 2.1.110 起檔名未以 `.xlsx` 結尾(不分大小寫)即補上;本套件自行補上之處已移除 | `test/e2e-tableData.test.mjs` ED26 於移除後照綠 |
+| 10 | 2027-01-02 | 處置 | 承接 #5 | 結案,以文件處理:w-aggrid-vue 之 JSDoc 與 README 已寫明只在列陣列換新或 `filterall` 改變時清空勾選,且 `rowChecked([])` 之呼叫晚於該次更新,使用端須自行清空.本套件重建時自行清空 `rowsSelect`(R02),照舊保留 | w-aggrid-vue 2.1.110 之 README〈用法〉;`sgud/exp/experience.md` 第二節首條 |
